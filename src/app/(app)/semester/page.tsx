@@ -13,6 +13,7 @@ import { awakeWindow, CATEGORY } from "@/lib/routines";
 import { addDays } from "@/lib/semester";
 import { sessionKey } from "@/lib/planner";
 import { academicByDay } from "@/lib/academic";
+import { canEditMeeting, changeNote } from "@/lib/eventEdit";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { semester, todayInIsrael, typeLabel, themeOf } from "@/lib/semester";
 
@@ -106,6 +107,9 @@ async function Semester() {
       seriesId: ev.series_id ?? undefined,
       repeat: ev.repeat ?? undefined,
       ...(ev.source === "google" && { note: "מיומן Google" }),
+      // a university meeting: this one meeting can be moved or cancelled by hand
+      ...(canEditMeeting(ev) && { meeting: { original: ev.edit ?? null, cancelled: ev.cancelled } }),
+      ...(ev.edit && { note: changeNote(ev.edit, ev) }),
     });
   }
   const mineIds = new Set(routines.filter((r) => r.user_id === me?.id).map((r) => r.id));

@@ -15,7 +15,11 @@ import {
   setSessionMove,
   setSessionStatus,
   updateEvent,
+  editMeeting,
+  restoreMeeting,
 } from "@/app/act";
+import { MeetingEditor } from "@/components/MeetingEditor";
+import type { MeetingOriginal } from "@/lib/eventEdit";
 import { Icon } from "@/components/Icon";
 import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
@@ -55,6 +59,8 @@ export interface CalItem {
   /** a planned study session I may move (key = sessionKey) */
   /** a future planned study session: moveKey = the key its changes are stored under, code = its course now */
   study?: { moved: boolean; moveKey: string; code: string };
+  /** a meeting from the university's calendar: I may change this one meeting by hand (original = it already was) */
+  meeting?: { original: MeetingOriginal | null; cancelled: boolean };
   /** an optional slot (phone tutoring hours): shown, but the time still counts as free */
   optional?: boolean;
   /** repeating event */
@@ -73,11 +79,14 @@ type EditorState =
     }
   | { mode: "edit"; item: CalItem }
   | { mode: "routine"; item: CalItem }
-  | { mode: "study"; item: CalItem };
+  | { mode: "study"; item: CalItem }
+  | { mode: "meeting"; item: CalItem };
+/** Which editor an item opens. */
+const editorFor = (item: CalItem): EditorState => ({ mode: item.routine ? "routine" : item.study ? "study" : item.meeting ? "meeting" : "edit", item });
 type Placement = { date: string; start: string; end: string };
 /** Identity of a movable item (own event or routine occurrence). */
 const itemId = (i: CalItem) => i.eventId ?? (i.routine ? `r:${i.routine.id}:${i.routine.key}` : i.study && i.sessionKey ? `s:${i.sessionKey}` : undefined);
-const canEdit = (i: CalItem) => !!(i.editable || i.routine?.mine || i.study);
+const canEdit = (i: CalItem) => !!(i.editable || i.routine?.mine || i.study || (i.meeting && i.eventId));
 
 const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
@@ -205,7 +214,12 @@ export function SemesterCalendar({
         ? saveRoutineMove(item, p, undo)
         : item.study
           ? setSessionMove(item.study.moveKey, undo && !item.study.moved ? null : { date: p.date, start: p.start, minutes: toMin(p.end) - toMin(p.start) })
-          : updateEvent({ id: item.eventId!, ...p });
+          : item.meeting
+            ? // undoing the first change of a meeting = back to the university's calendar
+              undo && !item.meeting.original
+              ? restoreMeeting(item.eventId!)
+              : editMeeting(item.eventId!, p)
+            : updateEvent({ id: item.eventId!, ...p });
     const go = (p: Placement, undo: boolean, after?: () => void) => {
       setMoved((m) => new Map(m).set(id, p));
       save(p, undo)
@@ -225,7 +239,7 @@ export function SemesterCalendar({
           (from.date === to.date && from.start === to.start
             ? `המשך שונה: \u2066${to.start}–${clock(to.end)}\u2069`
             : `הוזז ל${fmt(to.date, { weekday: "long" })} \u2066${to.start}\u2069`) +
-          (item.seriesId || item.routine ? " (רק הפעם)" : ""),
+          (item.seriesId || item.routine ? " (רק הפעם)" : item.meeting ? " (רק המפגש הזה)" : ""),
         undo: () => go(from, true, () => setToast(null)),
       }),
     );
@@ -378,7 +392,7 @@ export function SemesterCalendar({
             onSelect={setSelected}
             editable={editable}
             onPlace={place}
-            onEdit={(item) => setEditor({ mode: item.routine ? "routine" : item.study ? "study" : "edit", item })}
+            onEdit={(item) => setEditor(editorFor(item))}
             onCreate={(p) => {
               setSelected(p.date);
               setEditor({ mode: "new", ...p });
@@ -411,7 +425,7 @@ export function SemesterCalendar({
         vacation={vacations.find((v) => v.from <= selected && selected <= v.to) ?? null}
         allItems={items}
         today={today}
-        onEdit={(item) => setEditor({ mode: item.routine ? "routine" : item.study ? "study" : "edit", item })}
+        onEdit={(item) => setEditor(editorFor(item))}
         onNew={() =>
           setEditor({
             mode: "new",
@@ -441,7 +455,23 @@ export function SemesterCalendar({
           onDone={(text) => setToast({ text })}
         />
       )}
-      {editor && editor.mode !== "routine" && editor.mode !== "study" && (
+      {editor?.mode === "meeting" && (
+        <MeetingEditor
+          target={{
+            eventId: editor.item.eventId!,
+            title: editor.item.title ?? editor.item.label,
+            date: editor.item.date,
+            start: editor.item.start!,
+            end: editor.item.end!,
+            location: editor.item.location ?? null,
+            cancelled: editor.item.meeting!.cancelled,
+            original: editor.item.meeting!.original,
+          }}
+          onClose={() => setEditor(null)}
+          onDone={(text) => setToast({ text })}
+        />
+      )}
+      {editor && editor.mode !== "routine" && editor.mode !== "study" && editor.mode !== "meeting" && (
         <EventEditor
           state={editor}
           people={people}
@@ -1354,6 +1384,19 @@ function DayPanel({
                     >
                       <Icon name="pencil" className="size-3" />
                       שינוי
+                    </button>
+                  </div>
+                )}
+                {editable && it.meeting && it.eventId && (
+                  <div className="mt-1.5 flex gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(it)}
+                      title="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"
+                      className="inline-flex items-center gap-1 rounded-full border border-rule px-2.5 py-1 hover:border-ink"
+                    >
+                      <Icon name="pencil" className="size-3" />
+                      {it.meeting.original ? "שונה · עריכה" : "שינוי מועד"}
                     </button>
                   </div>
                 )}
