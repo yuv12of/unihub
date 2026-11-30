@@ -160,6 +160,9 @@ export const restoreStudyEntry = w(Log.restoreStudyEntry);
 
 import * as Move from "@/app/planMoveActions";
 export const setSessionMove = w(Move.setSessionMove);
+import * as Edit from "@/app/eventEditActions";
+export const editMeeting = w(Edit.editMeeting);
+export const restoreMeeting = w(Edit.restoreMeeting);
 
 import * as MeetFiles from "@/app/meetupFileActions";
 export const meetupUploadUrl = w(MeetFiles.meetupUploadUrl);

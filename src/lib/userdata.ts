@@ -9,6 +9,7 @@ import { baseRef, defaultPrefs, type Exam, type Plan, type StudyPrefs } from "@/
 import { planFor } from "@/lib/planfor";
 import type { Routine, RoutineLog } from "@/lib/routines";
 import { coursesFor, getProgress, type ProgressMap } from "@/lib/progress";
+import type { MeetingOriginal } from "@/lib/eventEdit";
 
 /** The signed-in user's id (null when signed out). */
 export const getUserId = cache(async (): Promise<string | null> => {
@@ -128,9 +129,13 @@ export interface UserEvent {
   invited_by?: string;
   /** people I invited to my event */
   guests?: { invitee: string; status: "pending" | "accepted" | "declined" }[];
+  /** the id the event has in the calendar it came from */
+  external_id?: string | null;
+  /** a university meeting I changed by hand: what the calendar said (lib/eventEdit) */
+  edit?: MeetingOriginal | null;
 }
 
-const EVENT_COLS = "id, user_id, date, start_time, end_time, title, kind, course_code, location, source, cancelled, series_id, repeat";
+const EVENT_COLS = "id, user_id, date, start_time, end_time, title, kind, course_code, location, source, cancelled, series_id, repeat, external_id";
 
 /**
  * My own events (with who I invited) plus events I accepted an invitation to.
@@ -143,11 +148,14 @@ export const getEvents = cache(async (): Promise<UserEvent[]> => {
   const supabase = await createClient();
   const back = addDays(todayInIsrael(), -60);
   const since = CURRENT_SEMESTER.starts < back ? CURRENT_SEMESTER.starts : back;
-  const [{ data: own }, { data: invited }] = await Promise.all([
+  const [{ data: own }, { data: invited }, { data: edits }] = await Promise.all([
     supabase.from("user_events").select(`${EVENT_COLS}, guests:event_invites(invitee, status)`).eq("user_id", me ?? "").gte("date", since).order("date"),
     supabase.from("event_invites").select(`status, inviter, event:user_events(${EVENT_COLS})`).eq("invitee", me ?? "").eq("status", "accepted"),
+    // university meetings I changed by hand (no rows, or no table yet, simply means none)
+    supabase.from("event_edits").select("source, external_id, orig_date, orig_start, orig_end, orig_location, orig_cancelled").eq("user_id", me ?? ""),
   ]);
-  const mine = (own ?? []) as unknown as UserEvent[];
+  const changed = new Map((edits ?? []).map((e) => [`${e.source}|${e.external_id}`, { date: e.orig_date, start: e.orig_start, end: e.orig_end, location: e.orig_location, cancelled: e.orig_cancelled } as MeetingOriginal]));
+  const mine = ((own ?? []) as unknown as UserEvent[]).map((e) => (e.external_id && changed.has(`${e.source}|${e.external_id}`) ? { ...e, edit: changed.get(`${e.source}|${e.external_id}`) } : e));
   const theirs = (invited ?? [])
     .filter((i) => i.event && (i.event as unknown as UserEvent).date >= since)
     .map((i) => ({ ...(i.event as unknown as UserEvent), invited_by: i.inviter as string, guests: [] }));

@@ -49,6 +49,8 @@ import { MeetupFilesCard } from "@/components/MeetupFilesCard";
 import { MeetupBanner } from "@/components/MeetupBanner";
 import { SessionMoveButton } from "@/components/SessionMoveButton";
 import { currentMeetup } from "@/lib/meetup";
+import { canEditMeeting, changeNote } from "@/lib/eventEdit";
+import { MeetingEditButton } from "@/components/MeetingEditor";
 import {
   addDays,
   allDeadlines,
@@ -690,6 +692,12 @@ function EventRow({ e, courses, prep, past }: { e: TodayEvent; courses: Course[]
         {e.location && <span className="text-ink-soft"> · {e.location}</span>}
       </span>
       {e.end_time && <span className="shrink-0 text-xs text-ink-soft">עד {range(e.end_time)}</span>}
+      {supabaseEnabled && e.kind === "tutorial" && canEditMeeting(e) && (
+        <MeetingEditButton
+          target={{ eventId: e.id, title: e.title, date: e.date, start: e.start_time!, end: e.end_time!, location: e.location, cancelled: e.cancelled, original: e.edit ?? null }}
+        />
+      )}
+      {e.edit && <span className="basis-full ps-[3.75rem] text-xs text-ink-soft no-underline">{changeNote(e.edit, e)}</span>}
       {prep?.links.length ? (
         <span className="basis-full ps-[3.75rem] text-xs text-ink-soft">
           לקראת המפגש: <MathText text={prep.label} />

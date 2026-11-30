@@ -12,6 +12,8 @@ import { VideoStrip } from "@/components/VideoStrip";
 import { StuckList } from "@/components/StuckList";
 import { QuestionsForTutor } from "@/components/QuestionsForTutor";
 import { examLines, meetupHref, questionLines } from "@/lib/meetup";
+import { canEditMeeting, changeNote } from "@/lib/eventEdit";
+import { MeetingEditButton } from "@/components/MeetingEditor";
 import { GradeCalculator } from "@/components/GradeCalculator";
 import { ruleHe, StandingText, WeightBar } from "@/components/CourseParts";
 import { CourseLook } from "@/components/CourseManager";
@@ -656,6 +658,7 @@ async function Meetups({ meetups, weeks, today, code }: { meetups: UserEvent[]; 
             {m.cancelled && <span className="ms-2 text-xs">בוטל</span>}
           </span>
           {m.location && <span className="block text-sm text-ink-soft">{m.location}</span>}
+          {m.edit && <span className="block text-xs text-ink-soft">{changeNote(m.edit, m)}</span>}
           {m.kind === "tutorial" && !m.cancelled && <MeetupLine href={meetupHref(code, m.date)} note={notes.get(m.date)} past={m.date < today} />}
           {w && w.links.length > 0 && (
             <span className="mt-2 block">
@@ -664,6 +667,11 @@ async function Meetups({ meetups, weeks, today, code }: { meetups: UserEvent[]; 
             </span>
           )}
         </span>
+        {supabaseEnabled && canEditMeeting(m) && (
+          <MeetingEditButton
+            target={{ eventId: m.id, title: m.title, date: m.date, start: m.start_time!, end: m.end_time!, location: m.location, cancelled: m.cancelled, original: m.edit ?? null }}
+          />
+        )}
       </li>
     );
   };
