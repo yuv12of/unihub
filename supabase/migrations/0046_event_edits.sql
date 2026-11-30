@@ -6,7 +6,7 @@
 --   * a calendar sync that deletes and re-inserts its rows (Opal) gets the change put back by a trigger;
 --   * "back to the original time" needs the original.
 -- If the calendar itself later changes that meeting, its new version wins and the edit is dropped.
--- Idempotent.
+-- Idempotent. Applied to the live project on 30.11.2026 (one apply_migration call) and self-checked there in a rolled-back block.
 
 create table if not exists public.event_edits (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
