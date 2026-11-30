@@ -1,7 +1,7 @@
 -- 0045 study tools for file assignments (ממ"ן): graduated hints and proof review.
 -- Both are written by the owner's scheduled Claude task (docs/scheduled-tasks.md); the site only
 -- reads them, opens one more hint, asks for a review, and ticks a comment as handled.
--- Idempotent. Apply the statements one call at a time (policies: one per call).
+-- Idempotent. Applied to the live project on 30.11.2026 (one apply_migration call).
 
 -- Hints for one part of an assignment, from the gentlest nudge to the key idea. Never a solution.
 create table if not exists public.assignment_hints (
