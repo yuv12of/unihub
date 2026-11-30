@@ -50,6 +50,7 @@ export function FocusDesktop({
   taskKey,
   onCounts,
   stuck,
+  progress,
   docs,
   view,
   onView,
@@ -60,6 +61,8 @@ export function FocusDesktop({
   onCounts: (x: { done: number; total: number; open: number }) => void;
   /** the "I'm stuck" box (it saves through the timer's own action) */
   stuck: React.ReactNode;
+  /** where I am in the course's current assignment (FocusAssignment), or nothing */
+  progress?: React.ReactNode;
   /** the chapter and the assignment this session can show (useFocusDoc) */
   docs: FocusDocs;
   view: FocusView;
@@ -162,7 +165,7 @@ export function FocusDesktop({
         )}
 
         {inBook && (
-          <button type="button" onClick={() => setPanel(!panel)} aria-pressed={panel} className={tool} title="משימות, נתקעתי ומוזיקה">
+          <button type="button" onClick={() => setPanel(!panel)} aria-pressed={panel} className={tool} title="משימות, התקדמות במטלה, נתקעתי ומוזיקה">
             <Icon name="list" className="size-4" />
             <span className="hidden xl:inline">{panel ? "הסתרת המשימות" : "משימות"}</span>
           </button>
@@ -280,6 +283,7 @@ export function FocusDesktop({
         {/* hidden, not removed, while folded: the music keeps playing and the tasks keep their state */}
         <aside className={`min-h-0 flex-col gap-8 overflow-y-auto border-s border-rule bg-surface px-7 py-7 ${showPanel ? "flex" : "hidden"}`}>
           <FocusTasks taskKey={taskKey} courseCode={courseCode} minutes={c.minutes} title={c.title} onCounts={onCounts} className="w-full" />
+          {progress}
           {stuck}
           <div className="mt-auto border-t border-rule pt-6">
             <h3 className="mb-3 font-medium">מוזיקה</h3>

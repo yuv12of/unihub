@@ -194,3 +194,17 @@ export const saveGoalTemplate = w(G.saveGoalTemplate);
 export const deleteGoalTemplate = w(G.deleteGoalTemplate);
 export const setDoneAt = w(G.setDoneAt);
 export const moveMilestone = w(G.moveMilestone);
+
+import * as Tools from "@/app/studyToolActions";
+export const getFocusProgress = w(Tools.getFocusProgress);
+export const getCourseBooks = w(Tools.getCourseBooks);
+export const getStatements = w(Tools.getStatements);
+export const getChapterUrl = w(Tools.getChapterUrl);
+export const getCiteSource = w(Tools.getCiteSource);
+export const getHints = w(Tools.getHints);
+export const retryHints = w(Tools.retryHints);
+export const revealHint = w(Tools.revealHint);
+export const getHintLog = w(Tools.getHintLog);
+export const getProofReview = w(Tools.getProofReview);
+export const requestProofReview = w(Tools.requestProofReview);
+export const setReviewCommentResolved = w(Tools.setReviewCommentResolved);

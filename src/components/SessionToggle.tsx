@@ -10,6 +10,7 @@ import {
 } from "@/app/act";
 import { FocusMusic } from "@/components/FocusMusic";
 import { FocusTasks, freeTaskKey } from "@/components/FocusTasks";
+import { FocusAssignment } from "@/components/FocusAssignment";
 import { FocusDesktop, useWide, type FocusClock, type FocusView } from "@/components/FocusDesktop";
 import { FocusReader, useFocusDoc, type ReaderDoc } from "@/components/FocusReader";
 import { assignmentOf } from "@/lib/agenda";
@@ -184,6 +185,8 @@ export function FocusTimer({
   const docs = useFocusDoc(courseCode ?? null, { book, assignment: assignment ?? sessionAssignment, preferAssignment: kind === "assignment" });
   // what the stage shows: the clock, the book chapter or the assignment sheet
   const [view, setView] = useState<FocusView>(assignment ? "assignment" : book ? "book" : "timer");
+  // whose progress the timer shows: the sheet that is open, else the session's assignment, else the course's next one
+  const progressOf = docs.assignment?.current ?? assignment ?? sessionAssignment ?? null;
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
     startStudyLive({ title, minutes, with_user: withUser ?? null }).catch(
@@ -304,6 +307,7 @@ export function FocusTimer({
         taskKey={taskKey ?? freeTaskKey(courseCode)}
         onCounts={setCounts}
         stuck={<Stuck inline courseCode={courseCode ?? null} title={title} />}
+        progress={courseCode && docs.ready ? <FocusAssignment courseCode={courseCode} n={progressOf} /> : null}
         docs={docs}
         view={view}
         onView={setView}
@@ -451,6 +455,7 @@ export function FocusTimer({
           title={title}
           onCounts={setCounts}
         />
+        {courseCode && docs.ready && <FocusAssignment courseCode={courseCode} n={progressOf} className="w-full max-w-sm border-t border-rule pt-6" />}
       </div>
     </div>,
     document.body,

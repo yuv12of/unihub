@@ -374,7 +374,7 @@ function Card({
 }
 
 /** A question's label in the parts grid, opening its status (in progress, stuck…). */
-function QuestionStatus({ q, points, status, editable, onChange }: { q: number; points: number | null; status: QStatus; editable: boolean; onChange: (s: QStatus) => void }) {
+export function QuestionStatus({ q, points, status, editable, onChange }: { q: number; points: number | null; status: QStatus; editable: boolean; onChange: (s: QStatus) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-block">
@@ -414,7 +414,7 @@ function QuestionStatus({ q, points, status, editable, onChange }: { q: number; 
 }
 
 /** Without parts (no sheet, or a scanned one): question by question, as before. */
-function Questions({
+export function Questions({
   code,
   n,
   qs,
