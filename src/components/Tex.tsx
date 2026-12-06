@@ -7,24 +7,16 @@ function tex(src: string, display: boolean): string {
   return katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
 }
 
-/** Text with **bold**. Line breaks inside a paragraph are kept. */
+/** Text with its line breaks kept. */
 function Text({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\*\*[^*]+\*\*)/).map((s, i) =>
-        s.startsWith("**") && s.endsWith("**") && s.length > 4 ? (
-          <strong key={i}>{s.slice(2, -2)}</strong>
-        ) : (
-          <Fragment key={i}>
-            {s.split("\n").map((l, k) => (
-              <Fragment key={k}>
-                {k > 0 && <br />}
-                {l}
-              </Fragment>
-            ))}
-          </Fragment>
-        ),
-      )}
+      {text.split("\n").map((l, k) => (
+        <Fragment key={k}>
+          {k > 0 && <br />}
+          {l}
+        </Fragment>
+      ))}
     </>
   );
 }
@@ -32,13 +24,15 @@ function Text({ text }: { text: string }) {
 function Runs({ runs }: { runs: TexRun[] }) {
   return (
     <>
-      {runs.map((r, i) =>
-        r.kind === "text" ? (
-          <Text key={i} text={r.text} />
-        ) : (
-          <bdi key={i} dir="ltr" className="tex-math" dangerouslySetInnerHTML={{ __html: tex(r.tex, false) }} />
-        ),
-      )}
+      {runs.map((r, i) => {
+        const node =
+          r.kind === "text" ? (
+            <Text text={r.text} />
+          ) : (
+            <bdi dir="ltr" className="tex-math" dangerouslySetInnerHTML={{ __html: tex(r.tex, false) }} />
+          );
+        return r.bold ? <strong key={i}>{node}</strong> : <Fragment key={i}>{node}</Fragment>;
+      })}
     </>
   );
 }

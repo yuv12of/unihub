@@ -1,9 +1,9 @@
 /**
  * A small Markdown-with-TeX reader for practice content: paragraphs (blank line), "- " and "1. "
  * list items, $…$ inline math, $$…$$ display math (always its own block), \$ for a literal dollar.
- * **bold** stays inside text runs; the renderer handles it.
+ * **bold** may span inline math; bold runs carry bold: true.
  */
-export type TexRun = { kind: "text"; text: string } | { kind: "math"; tex: string; display: boolean };
+export type TexRun = { kind: "text"; text: string; bold?: true } | { kind: "math"; tex: string; display: boolean; bold?: true };
 export type TexBlock =
   | { kind: "p"; runs: TexRun[] }
   | { kind: "li"; ordered: boolean; runs: TexRun[] }
@@ -61,6 +61,28 @@ export function splitRuns(src: string): TexRun[] {
   return runs;
 }
 
+/** Splits text runs on "**" and marks what lies between pairs as bold (math included). */
+export function applyBold(runs: TexRun[]): TexRun[] {
+  const out: TexRun[] = [];
+  let on = false;
+  const push = (r: TexRun) => {
+    const last = out[out.length - 1];
+    if (r.kind === "text" && last?.kind === "text" && !!last.bold === !!r.bold) last.text += r.text;
+    else out.push(r);
+  };
+  for (const r of runs) {
+    if (r.kind === "math") {
+      push(on ? { ...r, bold: true } : r);
+      continue;
+    }
+    r.text.split("**").forEach((piece, k) => {
+      if (k > 0) on = !on;
+      if (piece) push(on ? { kind: "text", text: piece, bold: true } : { kind: "text", text: piece });
+    });
+  }
+  return out;
+}
+
 /** Paragraph runs → blocks, lifting display math out as its own blocks. */
 function liftDisplay(runs: TexRun[], make: (runs: TexRun[]) => TexBlock): TexBlock[] {
   const out: TexBlock[] = [];
@@ -95,7 +117,7 @@ export function parseTex(src: string): TexBlock[] {
     const lines = para.split("\n");
     let textLines: string[] = [];
     const flushText = () => {
-      if (textLines.length) blocks.push(...liftDisplay(splitRuns(textLines.join("\n")), (runs) => ({ kind: "p", runs })));
+      if (textLines.length) blocks.push(...liftDisplay(applyBold(splitRuns(textLines.join("\n"))), (runs) => ({ kind: "p", runs })));
       textLines = [];
     };
     for (const line of lines) {
@@ -103,7 +125,7 @@ export function parseTex(src: string): TexBlock[] {
       if (m) {
         flushText();
         const ordered = m[1] !== "-";
-        blocks.push(...liftDisplay(splitRuns(m[2]), (runs) => ({ kind: "li", ordered, runs })));
+        blocks.push(...liftDisplay(applyBold(splitRuns(m[2])), (runs) => ({ kind: "li", ordered, runs })));
       } else textLines.push(line);
     }
     flushText();

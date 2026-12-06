@@ -1,0 +1,431 @@
+{
+ "course": "20474",
+ "unit": 2,
+ "title": "סדרות וגבולות",
+ "chapter_match": "^2\\.\\d",
+ "items": [
+  {
+   "kind": "recall",
+   "prompt": "כתבו את ההגדרה של $\\lim_{n\\to\\infty}a_n=L$ בלשון $\\varepsilon$ ו־$N$.",
+   "answer": "לכל $\\varepsilon>0$ קיים $N$ טבעי כך שלכל $n>N$ מתקיים $|a_n-L|<\\varepsilon$.",
+   "explanation": "סדר הכמתים חשוב: $N$ נבחר **אחרי** $\\varepsilon$ ויכול להיות תלוי בו, אבל לא ב־$n$.",
+   "ref": "הגדרה 2.10"
+  },
+  {
+   "kind": "recall",
+   "prompt": "כתבו את ההגדרה של $a_n\\to\\infty$.",
+   "answer": "לכל $M$ ממשי קיים $N$ טבעי כך שלכל $n>N$ מתקיים $a_n>M$.",
+   "explanation": "מספיק לבדוק $M>0$: אם התנאי מתקיים לכל $M$ חיובי, הוא מתקיים גם לכל $M$ קטן יותר.",
+   "ref": "הגדרה 2.38"
+  },
+  {
+   "kind": "recall",
+   "prompt": "נסחו את **משפט הסנדוויץ'** לסדרות.",
+   "answer": "אם $a_n\\le b_n\\le c_n$ כמעט לכל $n$, ו־$\\lim a_n=\\lim c_n=L$, אז $(b_n)$ מתכנסת ו־$\\lim b_n=L$.",
+   "explanation": "שימו לב: המשפט גם **מוכיח שהגבול קיים**. לא מניחים מראש ש־$b_n$ מתכנסת.",
+   "ref": "משפט 2.34"
+  },
+  {
+   "kind": "mcq",
+   "prompt": "מהי השלילה של $a_n\\to L$?",
+   "options": [
+    "$\\exists\\varepsilon>0\\ \\forall N\\ \\exists n>N:\\ |a_n-L|\\ge\\varepsilon$",
+    "$\\forall\\varepsilon>0\\ \\exists N\\ \\forall n>N:\\ |a_n-L|\\ge\\varepsilon$",
+    "$\\exists\\varepsilon>0\\ \\exists N\\ \\forall n>N:\\ |a_n-L|\\ge\\varepsilon$",
+    "$\\forall\\varepsilon>0\\ \\forall N\\ \\exists n>N:\\ |a_n-L|\\ge\\varepsilon$"
+   ],
+   "answer": 0,
+   "explanation": "הופכים כל כמת ($\\forall\\leftrightarrow\\exists$) ושוללים את התנאי בסוף. במילים: יש $\\varepsilon$ שעבורו **אינסוף** איברים רחוקים מ־$L$ לפחות $\\varepsilon$."
+  },
+  {
+   "kind": "truefalse",
+   "prompt": "כל סדרה חסומה מתכנסת.",
+   "answer": false,
+   "explanation": "$(-1)^n$ חסומה ומתבדרת. הכיוון הנכון: כל סדרה מתכנסת חסומה (משפט 2.18)."
+  },
+  {
+   "kind": "truefalse",
+   "prompt": "אם $a_n\\to0$ ו־$(b_n)$ חסומה, אז $a_nb_n\\to0$.",
+   "answer": true,
+   "explanation": "זה משפט 2.24 (אפסה כפול חסומה). אם $|b_n|\\le M$, בוחרים $N$ כך ש־$|a_n|<\\frac{\\varepsilon}{M}$.",
+   "ref": "משפט 2.24"
+  },
+  {
+   "kind": "mcq",
+   "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\frac{2n^2-n}{3n^2+5}=$",
+   "options": [
+    "$\\frac23$",
+    "$0$",
+    "$-\\frac15$",
+    "$\\infty$"
+   ],
+   "answer": 0,
+   "explanation": "מחלקים מונה ומכנה ב־$n^2$: $\\frac{2-\\frac1n}{3+\\frac5{n^2}}\\to\\frac{2}{3}$ לפי אריתמטיקה של גבולות."
+  },
+  {
+   "kind": "truefalse",
+   "prompt": "אם $a_n<b_n$ לכל $n$ ושתי הסדרות מתכנסות, אז $\\lim a_n<\\lim b_n$.",
+   "answer": false,
+   "explanation": "אי־שוויון חד לא נשמר בגבול: $\\frac1n<\\frac2n$ אבל שני הגבולות 0. נשמר רק $\\lim a_n\\le\\lim b_n$ (משפט 2.33)."
+  },
+  {
+   "kind": "mcq",
+   "prompt": "איזה מהביטויים הבאים הוא **מקרה לא מוכרע**?",
+   "options": [
+    "$\\infty+\\infty$",
+    "$\\infty\\cdot2$",
+    "$\\infty-\\infty$",
+    "$\\frac{1}{\\infty}$"
+   ],
+   "answer": 2,
+   "explanation": "$n^2-n\\to\\infty$, $n-n^2\\to-\\infty$, $(n+1)-n\\to1$: כל תוצאה אפשרית. השאר מוכרעים: $\\infty$, $\\infty$, $0$."
+  },
+  {
+   "kind": "truefalse",
+   "prompt": "אם $|a_n|\\to|L|$ אז $a_n\\to L$.",
+   "answer": false,
+   "explanation": "$a_n=(-1)^n$: $|a_n|=1\\to1$, אבל $a_n$ מתבדרת. (ההפך נכון, ראו שאלה 3ג.) המקרה היחיד שבו זה נכון: $L=0$."
+  },
+  {
+   "kind": "mcq",
+   "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\sqrt[n]{2^n+3^n}=$",
+   "options": [
+    "$5$",
+    "$3$",
+    "$2$",
+    "$1$"
+   ],
+   "answer": 1,
+   "explanation": "$3^n\\le2^n+3^n\\le2\\cdot3^n$, ולכן $3\\le\\sqrt[n]{2^n+3^n}\\le3\\sqrt[n]2\\to3$, וסנדוויץ'. המחובר הגדול \"שולט\"."
+  }
+ ],
+ "questions": [
+  {
+   "n": 1,
+   "style": "maman",
+   "title": "גבולות לפי ההגדרה",
+   "difficulty": 1,
+   "intro": "בשאלה זו אסור להשתמש באריתמטיקה של גבולות: הוכיחו לפי ההגדרה בלבד.",
+   "parts": [
+    {
+     "label": "א",
+     "prompt": "הוכיחו ש־$\\displaystyle\\lim_{n\\to\\infty}\\frac{3n+1}{n+2}=3$.",
+     "solution": "יהי $\\varepsilon>0$. נחשב:\n$$\\left|\\frac{3n+1}{n+2}-3\\right|=\\left|\\frac{3n+1-3n-6}{n+2}\\right|=\\frac{5}{n+2}<\\frac5n$$\nנבחר $N=\\left\\lceil\\frac5\\varepsilon\\right\\rceil$ (קיים לפי ארכימדס). לכל $n>N$ מתקיים $n>\\frac5\\varepsilon$, ולכן $\\frac5n<\\varepsilon$, ומכאן $\\left|\\frac{3n+1}{n+2}-3\\right|<\\varepsilon$.",
+     "checklist": [
+      "פתיחה ב\"יהי $\\varepsilon>0$\" ",
+      "פישוט נכון ל־$\\frac{5}{n+2}$",
+      "חסימה בביטוי פשוט ($\\frac5n$) עם נימוק",
+      "בחירת $N$ שתלויה ב־$\\varepsilon$ בלבד, ובדיקה שהיא עובדת לכל $n>N$"
+     ],
+     "points": 10,
+     "checkpoints": [
+      {
+       "prompt": "למה שווה $\\left|\\frac{3n+1}{n+2}-3\\right|$?",
+       "options": [
+        "$\\frac{5}{n+2}$",
+        "$\\frac{7}{n+2}$",
+        "$\\frac{1}{n+2}$",
+        "$\\frac{5}{n}$"
+       ],
+       "answer": 0,
+       "explanation": "$3(n+2)=3n+6$, ולכן המונה הוא $3n+1-3n-6=-5$.",
+       "nudge": "הביאו למכנה משותף $n+2$ וחשבו את המונה בזהירות."
+      },
+      {
+       "prompt": "איזו בחירה של $N$ עובדת?",
+       "options": [
+        "$N=\\left\\lceil\\frac5\\varepsilon\\right\\rceil$",
+        "$N=\\left\\lceil 5\\varepsilon\\right\\rceil$",
+        "$N=n+2$",
+        "$N=5$"
+       ],
+       "answer": 0,
+       "explanation": "צריך $\\frac5n<\\varepsilon$, כלומר $n>\\frac5\\varepsilon$. $N$ לא יכול להיות תלוי ב־$n$.",
+       "nudge": "פתרו את $\\frac5n<\\varepsilon$ עבור $n$."
+      }
+     ]
+    },
+    {
+     "label": "ב",
+     "prompt": "הוכיחו ש־$\\displaystyle\\frac{n^2}{n+1}\\to\\infty$.",
+     "solution": "יהי $M>0$. לכל $n\\ge1$ מתקיים $n+1\\le2n$, ולכן\n$$\\frac{n^2}{n+1}\\ \\ge\\ \\frac{n^2}{2n}=\\frac n2$$\nנבחר $N=\\lceil2M\\rceil$. לכל $n>N$: $\\frac n2>M$, ולכן $\\frac{n^2}{n+1}>M$.",
+     "checklist": [
+      "פתיחה ב\"יהי $M>0$\" (ונימוק למה מספיק $M$ חיובי)",
+      "חסימה **מלמטה** בביטוי פשוט, עם נימוק",
+      "בחירת $N$ לפי $M$ ובדיקה"
+     ],
+     "points": 8,
+     "checkpoints": [
+      {
+       "prompt": "כדי להראות שאיבר גדול מ־$M$, באיזה כיוון צריך להעריך את $\\frac{n^2}{n+1}$?",
+       "options": [
+        "מלמטה: למצוא ביטוי פשוט **קטן** ממנו",
+        "מלמעלה: למצוא ביטוי פשוט **גדול** ממנו",
+        "אין צורך להעריך",
+        "מספיק לבדוק כמה ערכים"
+       ],
+       "answer": 0,
+       "explanation": "אם $\\frac{n^2}{n+1}\\ge\\frac n2$ ו־$\\frac n2>M$, אז גם $\\frac{n^2}{n+1}>M$. חסם עליון לא היה עוזר.",
+       "nudge": "מה צריך כדי להסיק $a_n>M$ מתוך אי־שוויון על ביטוי פשוט?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "style": "exam",
+   "title": "חישוב גבולות",
+   "difficulty": 2,
+   "intro": "חשבו את הגבולות הבאים. נמקו כל צעד בעזרת משפטים מהיחידה.",
+   "parts": [
+    {
+     "label": "א",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\left(\\sqrt{n^2+n}-n\\right)$",
+     "solution": "זה מקרה $\\infty-\\infty$, לכן נכפול בצמוד:\n$$\\sqrt{n^2+n}-n=\\frac{n^2+n-n^2}{\\sqrt{n^2+n}+n}=\\frac{n}{n\\sqrt{1+\\frac1n}+n}=\\frac{1}{\\sqrt{1+\\frac1n}+1}$$\nכעת $1\\le\\sqrt{1+\\frac1n}\\le1+\\frac1n$ (האגף הימני: $(1+\\frac1n)^2=1+\\frac2n+\\frac1{n^2}\\ge1+\\frac1n$), ולפי סנדוויץ' $\\sqrt{1+\\frac1n}\\to1$. לפי אריתמטיקה של גבולות (המכנה שואף ל־$2\\ne0$) הגבול הוא $\\frac12$.",
+     "checklist": [
+      "זיהוי ש־$\\infty-\\infty$ לא מוכרע וכפל בצמוד",
+      "הוצאת $n$ מהשורש וצמצום",
+      "נימוק ל־$\\sqrt{1+\\frac1n}\\to1$ (סנדוויץ' או משפט מתאים)",
+      "אריתמטיקה עם מכנה שגבולו שונה מ־0, ותשובה $\\frac12$"
+     ],
+     "points": 9,
+     "checkpoints": [
+      {
+       "prompt": "מה הצעד הראשון?",
+       "options": [
+        "לכפול ולחלק ב־$\\sqrt{n^2+n}+n$",
+        "לכתוב $\\lim\\sqrt{n^2+n}-\\lim n=\\infty-\\infty=0$",
+        "להוציא $n^2$ מהשורש ולקבל $n-n=0$",
+        "להשתמש במבחן המנה"
+       ],
+       "answer": 0,
+       "explanation": "הכפל בצמוד מבטל את ההפרש, וההפרש $\\infty-\\infty$ לא מוכרע.",
+       "nudge": "$\\infty-\\infty$ אינו 0. איך מיפטרים מהפרש של שורשים?"
+      }
+     ]
+    },
+    {
+     "label": "ב",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\sqrt[n]{3^n+n\\cdot2^n}$",
+     "solution": "לפי מסקנה 2.51 (עם $r=\\frac32$): $\\frac{n}{(3/2)^n}=n\\left(\\frac23\\right)^n\\to0$, ולכן כמעט לכל $n$ מתקיים $n\\left(\\frac23\\right)^n<1$, כלומר $n\\cdot2^n<3^n$. לכן כמעט לכל $n$:\n$$3^n\\ \\le\\ 3^n+n\\cdot2^n\\ <\\ 2\\cdot3^n \\quad\\Longrightarrow\\quad 3\\ \\le\\ \\sqrt[n]{3^n+n2^n}\\ <\\ 3\\sqrt[n]2$$\nלפי טענה 2.36 $\\sqrt[n]2\\to1$, ולפי סנדוויץ' (שמספיק לו \"כמעט לכל $n$\") הגבול הוא $3$.",
+     "checklist": [
+      "חסם תחתון $3^n$",
+      "הוכחה ש־$n\\cdot2^n<3^n$ כמעט לכל $n$ (לא רק \"ברור\")",
+      "הוצאת שורש $n$־י מכל האגפים ושימוש ב־$\\sqrt[n]2\\to1$",
+      "סנדוויץ' ותשובה 3"
+     ],
+     "points": 9,
+     "checkpoints": [
+      {
+       "prompt": "איזה חסם עליון נוח כאן?",
+       "options": [
+        "$2\\cdot3^n$, כי $n\\cdot2^n<3^n$ כמעט לכל $n$",
+        "$2\\cdot2^n$",
+        "$n\\cdot3^n$, ואז $\\sqrt[n]{n}\\to\\infty$",
+        "$3^n$"
+       ],
+       "answer": 0,
+       "explanation": "גם $n\\cdot3^n$ עובד ($\\sqrt[n]n\\to1$), אבל הנימוק בתשובה השלישית שגוי. החסם $2\\cdot3^n$ דורש להראות ש־$n2^n<3^n$, וזה נובע מ־$n(2/3)^n\\to0$.",
+       "nudge": "איזה מחובר גדל מהר יותר: $3^n$ או $n\\cdot2^n$?"
+      }
+     ]
+    },
+    {
+     "label": "ג",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\frac{(-1)^n\\,n}{n^2+1}$",
+     "solution": "$\\frac{n}{n^2+1}=\\frac{\\frac1n}{1+\\frac1{n^2}}\\to\\frac01=0$ לפי אריתמטיקה. הסדרה $(-1)^n$ חסומה (ב־1). לפי משפט 2.24 (אפסה כפול חסומה) הגבול הוא $0$.",
+     "checklist": [
+      "הפרדה ל־$(-1)^n$ כפול $\\frac{n}{n^2+1}$",
+      "הוכחה ש־$\\frac n{n^2+1}\\to0$",
+      "ציטוט \"אפסה כפול חסומה\" (ולא אריתמטיקה של גבולות)"
+     ],
+     "points": 7,
+     "checkpoints": [
+      {
+       "prompt": "למה אי אפשר לכתוב $\\lim(-1)^n\\cdot\\lim\\frac{n}{n^2+1}=\\lim(-1)^n\\cdot0=0$?",
+       "options": [
+        "כי $\\lim(-1)^n$ לא קיים, ואריתמטיקה של גבולות דורשת ששתי הסדרות מתכנסות",
+        "כי $0$ כפול משהו לא תמיד $0$",
+        "אפשר, זה נימוק תקין",
+        "כי $\\frac{n}{n^2+1}$ לא מתכנסת"
+       ],
+       "answer": 0,
+       "explanation": "הטעות הנפוצה הזו מוזכרת בסוף 2.2. התוצאה נכונה, אבל הנימוק הנכון הוא משפט 2.24.",
+       "nudge": "מה התנאים של משפט 2.30 על שתי הסדרות?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "style": "exam",
+   "title": "הוכח או הפרך",
+   "difficulty": 2,
+   "intro": "בכל סעיף: הוכיחו את הטענה, או הביאו דוגמה נגדית ונמקו.",
+   "parts": [
+    {
+     "label": "א",
+     "prompt": "אם $a_n\\to L$ ו־$L>0$, אז $a_n>\\frac L2$ כמעט לכל $n$.",
+     "solution": "**נכון.** נבחר $\\varepsilon=\\frac L2>0$. לפי הגדרת הגבול קיים $N$ כך שלכל $n>N$: $|a_n-L|<\\frac L2$, ובפרט $a_n>L-\\frac L2=\\frac L2$.",
+     "checklist": [
+      "קביעה שהטענה נכונה",
+      "בחירת $\\varepsilon=\\frac L2$ ובדיקה שהוא חיובי",
+      "פתיחת $|a_n-L|<\\varepsilon$ לאי־שוויון החד־צדדי הנדרש"
+     ],
+     "points": 7,
+     "checkpoints": [
+      {
+       "prompt": "איזה $\\varepsilon$ כדאי לבחור?",
+       "options": [
+        "$\\varepsilon=\\frac L2$",
+        "$\\varepsilon=L$",
+        "$\\varepsilon=1$",
+        "$\\varepsilon=2L$"
+       ],
+       "answer": 0,
+       "explanation": "רוצים $L-\\varepsilon=\\frac L2$. עם $\\varepsilon=L$ מקבלים רק $a_n>0$.",
+       "nudge": "מ־$|a_n-L|<\\varepsilon$ נובע $a_n>L-\\varepsilon$. מה צריך להיות $L-\\varepsilon$?"
+      }
+     ]
+    },
+    {
+     "label": "ב",
+     "prompt": "אם $a_nb_n\\to0$, אז $a_n\\to0$ או $b_n\\to0$.",
+     "solution": "**לא נכון.** $a_n=\\frac{1+(-1)^n}{2}$ (כלומר $0,1,0,1,\\dots$) ו־$b_n=\\frac{1-(-1)^n}{2}$ (כלומר $1,0,1,0,\\dots$). המכפלה היא $0$ לכל $n$, ולכן שואפת ל־0, אבל אף אחת מהסדרות לא שואפת ל־0: כל אחת מקבלת את הערך 1 באינסוף מקומות, ולכן עם $\\varepsilon=\\frac12$ אין $N$ מתאים.",
+     "checklist": [
+      "קביעה שהטענה לא נכונה",
+      "דוגמה נגדית מפורשת",
+      "בדיקה שהמכפלה שואפת ל־0",
+      "נימוק (לא רק אמירה) שאף סדרה לא שואפת ל־0"
+     ],
+     "points": 8,
+     "checkpoints": [
+      {
+       "prompt": "מה הרעיון לדוגמה נגדית?",
+       "options": [
+        "שתי סדרות שמתאפסות \"לסירוגין\": כשאחת 0 השנייה 1",
+        "$a_n=b_n=\\frac1n$",
+        "$a_n=n,\\ b_n=\\frac1n$",
+        "אין דוגמה נגדית, הטענה נכונה"
+       ],
+       "answer": 0,
+       "explanation": "ב־$\\frac1n,\\frac1n$ שתיהן שואפות ל־0 (זו לא דוגמה נגדית). ב־$n\\cdot\\frac1n=1$ המכפלה לא שואפת ל־0.",
+       "nudge": "צריך מכפלה 0 בלי שאחת הסדרות תהיה \"קטנה\" כמעט תמיד."
+      }
+     ]
+    },
+    {
+     "label": "ג",
+     "prompt": "אם $a_n\\to L$ אז $|a_n|\\to|L|$.",
+     "solution": "**נכון.** יהי $\\varepsilon>0$. קיים $N$ כך שלכל $n>N$: $|a_n-L|<\\varepsilon$. לפי $\\big||a|-|b|\\big|\\le|a-b|$ (יחידה 1, שאלה 3ב):\n$$\\big||a_n|-|L|\\big|\\ \\le\\ |a_n-L|\\ <\\ \\varepsilon$$",
+     "checklist": [
+      "קביעה שהטענה נכונה",
+      "שימוש באי־שוויון $\\big||a|-|b|\\big|\\le|a-b|$",
+      "אותו $N$ מהגדרת $a_n\\to L$ עובד"
+     ],
+     "points": 6,
+     "checkpoints": [
+      {
+       "prompt": "איזה אי־שוויון סוגר את ההוכחה?",
+       "options": [
+        "$\\big||a|-|b|\\big|\\le|a-b|$",
+        "$|a+b|\\le|a|+|b|$ בלבד",
+        "$|ab|=|a||b|$",
+        "ברנולי"
+       ],
+       "answer": 0,
+       "explanation": "הוא נותן מיד $\\big||a_n|-|L|\\big|\\le|a_n-L|$.",
+       "nudge": "צריך להשוות את $\\big||a_n|-|L|\\big|$ ל־$|a_n-L|$."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "style": "maman",
+   "title": "סדרי גודל וממוצעים",
+   "difficulty": 2,
+   "intro": "חשבו את הגבולות ונמקו.",
+   "parts": [
+    {
+     "label": "א",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\frac{n^5}{2^n}$, בעזרת מבחן המנה.",
+     "solution": "$a_n=\\frac{n^5}{2^n}>0$, ו־\n$$\\frac{a_{n+1}}{a_n}=\\frac{(n+1)^5}{2^{n+1}}\\cdot\\frac{2^n}{n^5}=\\frac12\\left(1+\\frac1n\\right)^5\\ \\to\\ \\frac12$$\nלפי אריתמטיקה של גבולות. מאחר ש־$\\frac12<1$, לפי מבחן המנה (משפט 2.50) $a_n\\to0$.",
+     "checklist": [
+      "חישוב נכון של המנה $\\frac{a_{n+1}}{a_n}$",
+      "גבול המנה $\\frac12$ עם נימוק",
+      "ציטוט מבחן המנה עם התנאי **גבול** קטן מ־1"
+     ],
+     "points": 8,
+     "checkpoints": [
+      {
+       "prompt": "למה שואפת המנה $\\frac{a_{n+1}}{a_n}$?",
+       "options": [
+        "$\\frac12$",
+        "$1$",
+        "$2$",
+        "$0$"
+       ],
+       "answer": 0,
+       "explanation": "$\\left(\\frac{n+1}{n}\\right)^5\\to1$ ונשאר הגורם $\\frac{2^n}{2^{n+1}}=\\frac12$.",
+       "nudge": "פרקו את המנה לחלק הפולינומי ולחלק המעריכי בנפרד."
+      }
+     ]
+    },
+    {
+     "label": "ב",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\frac{n!}{n^n}$",
+     "solution": "$$0<\\frac{n!}{n^n}=\\frac1n\\cdot\\frac2n\\cdots\\frac nn\\ \\le\\ \\frac1n$$\nכי כל גורם מלבד הראשון הוא $\\frac kn\\le1$ (והגורמים חיוביים). מאחר ש־$\\frac1n\\to0$, לפי סנדוויץ' הגבול הוא $0$.",
+     "checklist": [
+      "כתיבת המנה כמכפלה של $n$ גורמים $\\frac kn$",
+      "נימוק לכל גורם $\\le1$ וחיובי",
+      "סנדוויץ' בין $0$ ל־$\\frac1n$"
+     ],
+     "points": 7,
+     "checkpoints": [
+      {
+       "prompt": "איזה חסם עליון פשוט מתקבל מהכתיבה כמכפלה?",
+       "options": [
+        "$\\frac1n$",
+        "$1$",
+        "$\\frac{1}{n!}$",
+        "$\\left(\\frac12\\right)^n$"
+       ],
+       "answer": 0,
+       "explanation": "משאירים את הגורם הראשון $\\frac1n$ ומחסמים את כל השאר ב־1. החסם $1$ נכון אבל לא עוזר.",
+       "nudge": "איזה גורם במכפלה הוא \"קטן\", ואיך לחסום את השאר?"
+      }
+     ]
+    },
+    {
+     "label": "ג",
+     "prompt": "$\\displaystyle\\lim_{n\\to\\infty}\\frac{1+\\frac12+\\frac13+\\dots+\\frac1n}{n}$",
+     "solution": "זו סדרת הממוצעים החשבוניים של $a_k=\\frac1k$. מאחר ש־$a_k\\to0$, לפי משפט 2.53 גם הממוצעים שואפים ל־$0$.",
+     "checklist": [
+      "זיהוי הביטוי כממוצע חשבוני של $\\frac1k$",
+      "ציטוט משפט 2.53 עם הגבול של $\\frac1k$",
+      "תשובה 0"
+     ],
+     "points": 5,
+     "checkpoints": [
+      {
+       "prompt": "איזה משפט מתאים כאן?",
+       "options": [
+        "משפט סדרת הממוצעים החשבוניים (2.53)",
+        "אריתמטיקה של גבולות: גבול המונה חלקי גבול המכנה",
+        "מבחן המנה",
+        "משפט 2.24"
+       ],
+       "answer": 0,
+       "explanation": "המונה שואף ל־$\\infty$ והמכנה ל־$\\infty$, כך שאריתמטיקה לא מכריעה. המשפט על ממוצעים פותר את זה מיד.",
+       "nudge": "חלקו את הביטוי: מה המונה ביחס ל־$n$ המחוברים?"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

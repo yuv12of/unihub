@@ -141,6 +141,6 @@ Per unit: knowledge check (≥ pass_pct, default 80, on the latest complete run)
 checkpoints → self-check (solution + checklist, grade full/partial/none) + overnight review of the Notability note
 `תרגול <course> יחידה <u> שאלה <n>`. Content tables (practice_units, knowledge_items, practice_questions,
 practice_parts, practice_checkpoints) are readable by signed-in users; authored as JSON in `content/practice/<course>/`
-and loaded with `node --import jiti/register scripts/practice-seed.mjs <file>` (prints SQL; natural-key upserts keep ids,
+and loaded with `node scripts/practice-seed.mjs <file>` (prints SQL; natural-key upserts keep ids,
 so re-seeding keeps answers and grades). Follow-ups written overnight use n ≥ 101. Per-user tables: knowledge_runs,
 knowledge_answers, checkpoint_picks, part_attempts, part_grades, practice_reviews, practice_review_comments.

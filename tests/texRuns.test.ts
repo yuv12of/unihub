@@ -37,3 +37,24 @@ describe("parseTex", () => {
     expect(parseTex("לפני $$x^2$$ אחרי").map((b) => b.kind)).toEqual(["p", "display", "p"]);
   });
 });
+
+describe("parseTex bold", () => {
+  it("carries bold across inline math", () => {
+    expect(parseTex("**אפיון $\\varepsilon$:** יהי")).toEqual([
+      {
+        kind: "p",
+        runs: [
+          { kind: "text", text: "אפיון ", bold: true },
+          { kind: "math", tex: "\\varepsilon", display: false, bold: true },
+          { kind: "text", text: ":", bold: true },
+          { kind: "text", text: " יהי" },
+        ],
+      },
+    ]);
+  });
+  it("marks plain bold text", () => {
+    expect(parseTex("זה **חשוב** מאוד")).toEqual([
+      { kind: "p", runs: [{ kind: "text", text: "זה " }, { kind: "text", text: "חשוב", bold: true }, { kind: "text", text: " מאוד" }] },
+    ]);
+  });
+});
