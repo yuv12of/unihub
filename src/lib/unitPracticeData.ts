@@ -10,6 +10,7 @@ import {
   knowledgeStatus,
   latestGrades,
   nextUnitId,
+  openCommentCount,
   orderItems,
   solutionVisible,
   unitState,
@@ -114,7 +115,7 @@ export async function getUnits(course: string): Promise<UnitCard[]> {
   const [qs, runs, reviews] = await Promise.all([
     sb.from("practice_questions").select("id, unit_id, source, practice_parts(id)").in("unit_id", ids),
     sb.from("knowledge_runs").select("unit_id, total, correct, completed_at, started_at").eq("user_id", me).in("unit_id", ids),
-    sb.from("practice_reviews").select("question_id, practice_review_comments(resolved)").eq("user_id", me),
+    sb.from("practice_reviews").select("question_id, practice_review_comments(tag, resolved)").eq("user_id", me),
   ]);
   const partIds = (qs.data ?? []).flatMap((q) => ((q.practice_parts as { id: string }[]) ?? []).map((p) => p.id));
   const grades = partIds.length
@@ -123,7 +124,7 @@ export async function getUnits(course: string): Promise<UnitCard[]> {
   const latest = latestGrades((grades.data ?? []) as { part_id: string; grade: Grade; created_at: string }[]);
   const openByQuestion = new Map<string, number>();
   for (const r of reviews.data ?? []) {
-    const open = ((r.practice_review_comments as { resolved: boolean }[]) ?? []).filter((c) => !c.resolved).length;
+    const open = openCommentCount((r.practice_review_comments as { tag: string; resolved: boolean }[]) ?? []);
     openByQuestion.set(r.question_id as string, (openByQuestion.get(r.question_id as string) ?? 0) + open);
   }
 
@@ -262,7 +263,7 @@ export async function getUnit(unitId: string): Promise<UnitView | null> {
   }));
 
   const authoredPartIds = questions.filter((q) => q.source === "authored").flatMap((q) => q.practice_parts.map((p) => p.id));
-  const openComments = [...reviewBy.values()].reduce((s, r) => s + r.comments.filter((c) => !c.resolved).length, 0);
+  const openComments = [...reviewBy.values()].reduce((s, r) => s + openCommentCount(r.comments), 0);
 
   return {
     unit: { id: u.id as string, course_code: u.course_code as string, unit: u.unit as number, title: u.title as string, pass_pct: u.pass_pct as number },

@@ -35,7 +35,7 @@ export function KnowledgeCheck({
   const [draft, setDraft] = useState("");
   const [picked, setPicked] = useState<number | boolean | null>(null);
   const [result, setResult] = useState<{ total: number; correct: number } | null>(null);
-  const [right, setRight] = useState(0);
+  const [given, setGiven] = useState<Record<string, boolean>>({});
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -48,7 +48,7 @@ export function KnowledgeCheck({
         const r = await startKnowledgeRun(unitId);
         setRunId(r.runId);
         setI(0);
-        setRight(0);
+        setGiven({});
         setResult(null);
         reset();
       } catch (e) {
@@ -67,7 +67,7 @@ export function KnowledgeCheck({
   function answer(correct: boolean) {
     if (!runId || shown) return;
     setShown({ correct });
-    if (correct) setRight((n) => n + 1);
+    setGiven((g) => ({ ...g, [item.id]: correct }));
     start(async () => {
       try {
         const r = await answerKnowledge(runId, item.id, correct);
@@ -110,9 +110,41 @@ export function KnowledgeCheck({
     );
   }
 
-  if (result || i >= items.length) {
-    const total = result?.total ?? items.length;
-    const correct = result?.correct ?? right;
+  /** Sends every answer of this sitting again (idempotent); the last one completes the run. */
+  function resave() {
+    if (!runId) return;
+    setErr(null);
+    start(async () => {
+      try {
+        for (const it of items) {
+          if (!(it.id in given)) continue;
+          const r = await answerKnowledge(runId, it.id, given[it.id]);
+          if (r.done) setResult({ total: r.total, correct: r.correct });
+        }
+      } catch (e) {
+        setErr((e as Error).message);
+      }
+    });
+  }
+
+  // The score is shown only as the server recorded it, so a failed save never looks like a pass.
+  if (!result && i >= items.length) {
+    return (
+      <div className="max-w-2xl space-y-4">
+        <p className="text-bad">{pending ? "שומרים את הסבב…" : "הסבב עוד לא נשמר, ולכן הוא לא נספר."}</p>
+        {!pending && (
+          <button className="btn-primary" onClick={resave}>
+            לשמור שוב
+          </button>
+        )}
+        {err && <p className="text-bad">{err}</p>}
+      </div>
+    );
+  }
+
+  if (result) {
+    const total = result.total;
+    const correct = result.correct;
     const pct = Math.round((100 * correct) / Math.max(1, total));
     const ok = pct >= passPct;
     return (

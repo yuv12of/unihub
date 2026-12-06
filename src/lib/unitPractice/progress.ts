@@ -70,3 +70,17 @@ export function reviewLabel(r: { status: "pending" | "done" | "failed"; note_id:
 export function reviewNoteName(course: string, unit: number, n: number): string {
   return `תרגול ${course} יחידה ${unit} שאלה ${n}`;
 }
+
+/** Review comments still waiting for the student: 'ok' comments and ticked ones don't count. */
+export function openCommentCount(comments: { tag: string; resolved: boolean }[]): number {
+  return comments.filter((c) => c.tag !== "ok" && !c.resolved).length;
+}
+
+/**
+ * What a self-grade does to the part's stuck point: partial/none adds one unless one is already open;
+ * full resolves the open one.
+ */
+export function stuckChange(grade: Grade, hasOpen: boolean): "add" | "resolve" | "none" {
+  if (grade === "full") return hasOpen ? "resolve" : "none";
+  return hasOpen ? "none" : "add";
+}

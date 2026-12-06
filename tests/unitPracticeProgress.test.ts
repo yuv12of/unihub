@@ -127,3 +127,26 @@ describe("reviewNoteName", () => {
     expect(reviewNoteName("20474", 1, 3)).toBe("תרגול 20474 יחידה 1 שאלה 3");
   });
 });
+
+import { openCommentCount, stuckChange } from "@/lib/unitPractice/progress";
+describe("openCommentCount", () => {
+  it("ignores ok comments and resolved ones", () => {
+    expect(
+      openCommentCount([
+        { tag: "ok", resolved: false },
+        { tag: "gap", resolved: false },
+        { tag: "slip", resolved: true },
+      ]),
+    ).toBe(1);
+  });
+});
+describe("stuckChange", () => {
+  it("adds a stuck point for partial/none only when none is open", () => {
+    expect(stuckChange("partial", false)).toBe("add");
+    expect(stuckChange("none", true)).toBe("none");
+  });
+  it("resolves the open stuck point when the part is graded full", () => {
+    expect(stuckChange("full", true)).toBe("resolve");
+    expect(stuckChange("full", false)).toBe("none");
+  });
+});

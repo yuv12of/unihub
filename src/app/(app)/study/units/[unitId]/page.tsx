@@ -9,6 +9,7 @@ import { PartView } from "@/components/unitPractice/PartView";
 import { ReviewPanel } from "@/components/unitPractice/ReviewPanel";
 import { getMyProfile } from "@/lib/userdata";
 import { getUnit, type QuestionView } from "@/lib/unitPracticeData";
+import { openCommentCount } from "@/lib/unitPractice/progress";
 
 const GRADE_HE = { full: "מלא", partial: "חלקי", none: "לא" } as const;
 
@@ -48,7 +49,7 @@ async function Unit({ params }: Pick<PageProps<"/study/units/[unitId]">, "params
   const locked = !v.knowledge.passed;
   const chapterHref = v.chapterLink ? `/books/${v.chapterLink.bookId}?ch=${v.chapterLink.idx}` : null;
   const graded = v.questions.flatMap((q) => q.parts).filter((p) => p.grade).length;
-  const openComments = v.questions.reduce((s, q) => s + (q.review?.comments.filter((c) => !c.resolved && c.tag !== "ok").length ?? 0), 0);
+  const openComments = v.questions.reduce((s, q) => s + openCommentCount(q.review?.comments ?? []), 0);
 
   return (
     <>

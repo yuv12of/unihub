@@ -1,5 +1,5 @@
 -- 0047 unit practice (docs/superpowers/specs/2026-12-06-unit-practice-design.md).
--- Content (units, knowledge items, questions, parts, checkpoints) is shared: every signed-in user can
+-- Content (units, knowledge items, questions, parts, checkpoints) is shared: every approved user can
 -- read it; it is written only by scripts/practice-seed.mjs (service role / SQL editor) and by the
 -- owner's 05:25 task (follow-ups). Progress, grades and reviews are per user (owner RLS).
 -- Ids are stable across re-seeds (natural-key upserts), so user rows reference them with cascade.
@@ -166,31 +166,32 @@ alter table public.part_grades enable row level security;
 alter table public.practice_reviews enable row level security;
 alter table public.practice_review_comments enable row level security;
 
--- Content: read for signed-in users. Part solutions are in the same table; the app strips them until
--- a part is attempted (lib/unitPracticeData), which is a study aid, not a secret.
+-- Content: read for approved users (public.is_approved()). Solutions and checkpoint answers are in the
+-- same tables; the app strips them until a part is attempted (lib/unitPracticeData) and checks picks on
+-- the server, which is a study aid, not a secret. (Live: replaced the first "using (true)" version 6.12.2026.)
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'practice_units' and policyname = 'read practice units') then
-    create policy "read practice units" on public.practice_units for select to authenticated using (true);
+    create policy "read practice units" on public.practice_units for select to authenticated using (public.is_approved());
   end if;
 end $$;
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'knowledge_items' and policyname = 'read knowledge items') then
-    create policy "read knowledge items" on public.knowledge_items for select to authenticated using (true);
+    create policy "read knowledge items" on public.knowledge_items for select to authenticated using (public.is_approved());
   end if;
 end $$;
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'practice_questions' and policyname = 'read practice questions') then
-    create policy "read practice questions" on public.practice_questions for select to authenticated using (true);
+    create policy "read practice questions" on public.practice_questions for select to authenticated using (public.is_approved());
   end if;
 end $$;
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'practice_parts' and policyname = 'read practice parts') then
-    create policy "read practice parts" on public.practice_parts for select to authenticated using (true);
+    create policy "read practice parts" on public.practice_parts for select to authenticated using (public.is_approved());
   end if;
 end $$;
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'practice_checkpoints' and policyname = 'read practice checkpoints') then
-    create policy "read practice checkpoints" on public.practice_checkpoints for select to authenticated using (true);
+    create policy "read practice checkpoints" on public.practice_checkpoints for select to authenticated using (public.is_approved());
   end if;
 end $$;
 

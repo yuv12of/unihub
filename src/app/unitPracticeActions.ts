@@ -1,13 +1,14 @@
 "use server";
 /**
  * Unit practice writes (/study/units): knowledge-check answers, checkpoint picks (checked here, so
- * the answers never reach the browser before a pick), "ניסיתי", self-grades, review requests and
+ * the app's screens never show an answer before a pick; the content tables are readable by approved
+ * users, so this is a study aid, not a secret), "ניסיתי", self-grades, review requests and
  * ticking review comments. Rules in lib/unitPractice/progress.
  */
 import { refresh } from "next/cache";
 import { action, must } from "@/app/guard";
-import { addStuck } from "@/app/actions";
-import { reviewNoteName, solutionVisible, stuckTopic, type Grade } from "@/lib/unitPractice/progress";
+import { addStuck, resolveStuck } from "@/app/actions";
+import { reviewNoteName, solutionVisible, stuckChange, stuckTopic, type Grade } from "@/lib/unitPractice/progress";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 function id(v: string, what: string): string {
@@ -104,11 +105,18 @@ export async function gradePart(partId: string, grade: Grade, ticks: number[], n
         note: note?.trim().slice(0, 1000) || null,
       }),
     );
-    if (grade !== "full") {
-      const q = p!.practice_questions as unknown as { n: number; practice_units: { title: string; course_code: string } };
-      const r = await addStuck({ topic: stuckTopic(q.practice_units.title, q.n, p!.label as string), course_code: q.practice_units.course_code });
-      if (r && typeof r === "object" && "failed" in r) throw new Error(r.failed);
-    }
+    // One open stuck point per part: added on the first partial/none, resolved when graded full.
+    const q = p!.practice_questions as unknown as { n: number; practice_units: { title: string; course_code: string } };
+    const topic = stuckTopic(q.practice_units.title, q.n, p!.label as string);
+    const { data: open } = await supabase.from("stuck_points").select("id").match({ user_id: userId, topic, resolved: false });
+    const change = stuckChange(grade, !!open?.length);
+    const r =
+      change === "add"
+        ? await addStuck({ topic, course_code: q.practice_units.course_code })
+        : change === "resolve"
+          ? await Promise.all(open!.map((s) => resolveStuck(s.id as string, true))).then((all) => all.find((x) => x && typeof x === "object" && "failed" in x))
+          : undefined;
+    if (r && typeof r === "object" && "failed" in r) throw new Error(String(r.failed));
     refresh();
   });
 }
