@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { StudySession } from "@/components/StudySession";
 import { getCourses } from "@/lib/userdata";
@@ -10,6 +11,9 @@ export default function StudyPage({ searchParams }: PageProps<"/study">) {
     <>
       <h1 className="font-display text-4xl">תרגול</h1>
       <p className="mt-2 text-ink-soft">כרטיסיות ושאלות מהפרקים שפתחת, מיקס בין פרקים, ותרגול אינסופי עם בדיקה מדויקת.</p>
+      <Link href="/study/units" className="btn-primary mt-4 inline-flex">
+        תרגול לפי יחידות — שאלות בסגנון ממ״ן ומבחן
+      </Link>
       <Suspense fallback={null}>
         <PracticeMarks />
       </Suspense>

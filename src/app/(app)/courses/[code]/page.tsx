@@ -233,7 +233,14 @@ async function Course({ params }: Pick<PageProps<"/courses/[code]">, "params">) 
               key: "chapters",
               label: "פרקים וסרטונים",
               badge: undefined,
-              panel: <ChapterTrack topics={videos} weeks={weeks} today={today} watched={watchedCount} total={videoCount} color={c.color} />,
+              panel: (
+                <>
+                  <Link href={`/study/units?course=${code}`} className="btn mb-4 inline-flex">
+                    תרגול לפי יחידות
+                  </Link>
+                  <ChapterTrack topics={videos} weeks={weeks} today={today} watched={watchedCount} total={videoCount} color={c.color} />
+                </>
+              ),
             },
             {
               key: "assignments",
