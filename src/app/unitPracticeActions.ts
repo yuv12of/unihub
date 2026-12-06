@@ -8,6 +8,9 @@
 import { refresh } from "next/cache";
 import { action, must } from "@/app/guard";
 import { addStuck, resolveStuck } from "@/app/actions";
+import { semesterSlug } from "@/lib/assignmentFiles";
+import { semester } from "@/lib/semester";
+import { adminClient } from "@/lib/supabase/admin";
 import { reviewNoteName, solutionVisible, stuckChange, stuckTopic, type Grade } from "@/lib/unitPractice/progress";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -141,6 +144,49 @@ export async function requestReview(questionId: string) {
 export async function resolveReviewComment(commentId: string, resolved: boolean) {
   return action("resolveReviewComment", async ({ supabase, userId }) => {
     must(await supabase.from("practice_review_comments").update({ resolved: !!resolved }).match({ id: id(commentId, "הערה"), user_id: userId }));
+    refresh();
+  });
+}
+
+const BUCKET = "assignment-files";
+const WEEK = 7 * 24 * 3600;
+
+/**
+ * Attaches the PDF I just uploaded (assignmentUploadUrl, then PUT) to the question's overnight review.
+ * A waiting request gets the new file; otherwise a new request is made (so re-uploading after a done
+ * review asks for a fresh one). The task gets a 7-day signed link; the replaced copy is removed.
+ */
+export async function attachPracticeSolution(questionId: string, file: { path: string; name: string }) {
+  return action("attachPracticeSolution", async ({ supabase, userId, isAdmin }) => {
+    if (!isAdmin) throw new Error("הבדיקה הלילית זמינה כרגע רק לבעל האתר");
+    const { data: q } = must(
+      await supabase.from("practice_questions").select("id, n, practice_units(unit, course_code)").eq("id", id(questionId, "שאלה")).single(),
+    );
+    const u = q!.practice_units as unknown as { unit: number; course_code: string };
+    const path = String(file?.path ?? "");
+    if (!path.startsWith(`${userId}/${u.course_code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) throw new Error("נתיב לא תקין");
+    if (!/\.pdf$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF");
+    const admin = adminClient();
+    if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
+    const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, WEEK);
+    if (!signed?.signedUrl) throw new Error("הקובץ לא נמצא אחרי ההעלאה. נסו שוב.");
+    const { data: waiting } = await supabase
+      .from("practice_reviews")
+      .select("id, solution_path")
+      .match({ user_id: userId, question_id: questionId, status: "pending" })
+      .limit(1);
+    const row = { solution_path: path, solution_url: signed.signedUrl, requested_at: new Date().toISOString() };
+    if (waiting?.length) {
+      must(await supabase.from("practice_reviews").update(row).match({ id: waiting[0].id, user_id: userId }));
+      const old = waiting[0].solution_path as string | null;
+      if (old && old !== path) await admin.storage.from(BUCKET).remove([old]).catch(() => {});
+    } else {
+      must(
+        await supabase
+          .from("practice_reviews")
+          .insert({ user_id: userId, question_id: questionId, note_name: reviewNoteName(u.course_code, u.unit, q!.n as number), ...row }),
+      );
+    }
     refresh();
   });
 }

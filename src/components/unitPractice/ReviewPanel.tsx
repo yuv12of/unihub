@@ -2,7 +2,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Tex } from "@/components/Tex";
-import { requestReview, resolveReviewComment } from "@/app/act";
+import { assignmentUploadUrl, attachPracticeSolution, requestReview, resolveReviewComment } from "@/app/act";
+import { ASSIGNMENT_FILE_MAX } from "@/lib/assignmentFiles";
 import { reviewLabel, reviewNoteName } from "@/lib/unitPractice/progress";
 import type { ReviewView } from "@/lib/unitPracticeData";
 
@@ -49,6 +50,25 @@ export function ReviewPanel({
     });
   }
 
+  /** Upload a PDF exported from Notability and attach it to tonight's review of this question. */
+  function upload(f: File | undefined) {
+    if (!f) return;
+    setErr(null);
+    if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") return setErr("מעלים את הפתרון כקובץ PDF");
+    if (f.size > ASSIGNMENT_FILE_MAX) return setErr("הקובץ גדול מ־50MB");
+    start(async () => {
+      try {
+        const { path, url } = await assignmentUploadUrl(course, f.name, f.size);
+        const r = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/pdf", "x-upsert": "true" }, body: f });
+        if (!r.ok) throw new Error("ההעלאה נכשלה. בדקו את החיבור ונסו שוב.");
+        await attachPracticeSolution(questionId, { path, name: f.name });
+        router.refresh();
+      } catch (e) {
+        setErr((e as Error).message);
+      }
+    });
+  }
+
   function tick(id: string, resolved: boolean) {
     start(async () => {
       try {
@@ -75,10 +95,38 @@ export function ReviewPanel({
         </button>
       </div>
 
+      {canRequest && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className={`btn cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}>
+            {review?.solution && review.status === "pending" ? "להחליף את ה־PDF" : "העלאת פתרון (PDF)"}
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              disabled={pending}
+              onChange={(e) => {
+                upload(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {pending && <span className="text-ink-soft">מעלים…</span>}
+          {review?.solution &&
+            (review.solution.url ? (
+              <a className="underline" href={review.solution.url} target="_blank" rel="noreferrer">
+                <bdi>{review.solution.name}</bdi>
+              </a>
+            ) : (
+              <bdi className="text-ink-soft">{review.solution.name}</bdi>
+            ))}
+          {!review?.solution && <span className="text-xs text-ink-soft">ייצוא מ־Notability כ־PDF. מחליף את הצורך בשם הפתק.</span>}
+        </div>
+      )}
+
       {review ? (
         <p className="text-sm">
           <span className={review.status === "failed" ? "text-bad" : review.status === "done" ? "text-ok" : "text-ink-soft"}>{reviewLabel(review)}</span>
-          {review.status === "pending" && !review.note_id && " — הבדיקה תרוץ בלילה אחרי שהפתק יסתנכרן."}
+          {review.status === "pending" && !review.note_id && !review.solution && " — הבדיקה תרוץ בלילה אחרי שהפתק יסתנכרן, או אחרי העלאת PDF."}
           {review.error && <span className="text-bad"> · {review.error}</span>}
         </p>
       ) : canRequest ? (
@@ -88,9 +136,9 @@ export function ReviewPanel({
       ) : (
         <p className="text-xs text-ink-soft">הבדיקה הלילית זמינה כרגע רק לבעל האתר.</p>
       )}
-      {review?.status === "failed" && canRequest && (
+      {(review?.status === "failed" || review?.status === "done") && canRequest && (
         <button className="btn" disabled={pending} onClick={ask}>
-          לנסות שוב
+          {review.status === "failed" ? "לנסות שוב" : "בדיקה חוזרת"}
         </button>
       )}
 

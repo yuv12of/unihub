@@ -150,3 +150,18 @@ describe("stuckChange", () => {
     expect(stuckChange("full", false)).toBe("none");
   });
 });
+
+import { solutionFileName } from "@/lib/unitPractice/progress";
+describe("reviewLabel with an uploaded PDF", () => {
+  it("doesn't wait for a note when a PDF is attached", () => {
+    expect(reviewLabel({ status: "pending", note_id: null, solution_path: "u/20474/2027a/abc-x.pdf" })).toBe("בבדיקה הלילה");
+  });
+});
+describe("solutionFileName", () => {
+  it("shows the uploaded file's own name", () => {
+    expect(solutionFileName("u/20474/2027a/mabc12-תרגול שאלה 3.pdf")).toBe("תרגול שאלה 3.pdf");
+  });
+  it("is null without a file", () => {
+    expect(solutionFileName(null)).toBeNull();
+  });
+});

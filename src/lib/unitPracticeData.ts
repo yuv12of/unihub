@@ -6,12 +6,14 @@
 import "server-only";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { adminClient } from "@/lib/supabase/admin";
 import {
   knowledgeStatus,
   latestGrades,
   nextUnitId,
   openCommentCount,
   orderItems,
+  solutionFileName,
   solutionVisible,
   unitState,
   type Grade,
@@ -71,6 +73,9 @@ export type ReviewView = {
   summary: string | null;
   error: string | null;
   requested_at: string;
+  solution_path: string | null;
+  /** my uploaded PDF: its name and a 1-hour link to open it */
+  solution: { name: string; url: string | null } | null;
   comments: ReviewComment[];
 };
 
@@ -197,7 +202,7 @@ export async function getUnit(unitId: string): Promise<UnitView | null> {
     qIds.length
       ? sb
           .from("practice_reviews")
-          .select("id, question_id, note_name, note_id, status, summary, error, requested_at, practice_review_comments(id, position, part_label, tag, comment, fix, resolved)")
+          .select("id, question_id, note_name, note_id, status, summary, error, requested_at, solution_path, practice_review_comments(id, position, part_label, tag, comment, fix, resolved)")
           .eq("user_id", me)
           .in("question_id", qIds)
           .order("requested_at", { ascending: false })
@@ -213,11 +218,24 @@ export async function getUnit(unitId: string): Promise<UnitView | null> {
   const ticksBy = new Map<string, number[]>();
   for (const g of gradeRows) ticksBy.set(g.part_id, g.checklist_ticks ?? []);
   const reviewBy = new Map<string, ReviewView>();
-  for (const r of (reviews.data ?? []) as (Omit<ReviewView, "comments"> & { question_id: string; practice_review_comments: (ReviewComment & { position: number })[] })[]) {
+  for (const r of (reviews.data ?? []) as (Omit<ReviewView, "comments" | "solution"> & { question_id: string; practice_review_comments: (ReviewComment & { position: number })[] })[]) {
     if (reviewBy.has(r.question_id)) continue; // newest first
     const { practice_review_comments, question_id: _q, ...rest } = r;
-    reviewBy.set(r.question_id, { ...rest, comments: [...(practice_review_comments ?? [])].sort((a, b) => a.position - b.position).map(({ position: _p, ...c }) => c) });
+    reviewBy.set(r.question_id, {
+      ...rest,
+      solution: null,
+      comments: [...(practice_review_comments ?? [])].sort((a, b) => a.position - b.position).map(({ position: _p, ...c }) => c),
+    });
   }
+  // short links to my own uploaded PDFs (the bucket is private; only paths in my folder are signed)
+  const mine = [...reviewBy.values()].filter((r) => r.solution_path?.startsWith(`${me}/`));
+  const storage = mine.length ? adminClient()?.storage.from("assignment-files") : undefined;
+  await Promise.all(
+    mine.map(async (r) => {
+      const { data } = (await storage?.createSignedUrl(r.solution_path!, 3600)) ?? { data: null };
+      r.solution = { name: solutionFileName(r.solution_path) ?? "פתרון.pdf", url: data?.signedUrl ?? null };
+    }),
+  );
   const nByQ = new Map(questions.map((q) => [q.id, q.n]));
 
   const missedIds = new Set(((missed.data ?? []) as { item_id: string; correct: boolean }[]).filter((a) => !a.correct).map((a) => a.item_id));

@@ -60,10 +60,22 @@ export function stuckTopic(unitTitle: string, n: number, label: string): string 
   return `${unitTitle} · שאלה ${n}${label}`;
 }
 
-export function reviewLabel(r: { status: "pending" | "done" | "failed"; note_id: string | null }): "מחכה לפתק" | "בבדיקה הלילה" | "נבדק" | "נכשל" {
+export function reviewLabel(r: {
+  status: "pending" | "done" | "failed";
+  note_id: string | null;
+  solution_path?: string | null;
+}): "מחכה לפתק" | "בבדיקה הלילה" | "נבדק" | "נכשל" {
   if (r.status === "done") return "נבדק";
   if (r.status === "failed") return "נכשל";
-  return r.note_id ? "בבדיקה הלילה" : "מחכה לפתק";
+  // an uploaded PDF is enough; otherwise the review waits for the Notability note to sync
+  return r.note_id || r.solution_path ? "בבדיקה הלילה" : "מחכה לפתק";
+}
+
+/** The uploaded file's own name: storage paths end in "<base36 time>-<name>". */
+export function solutionFileName(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const last = path.split("/").pop() ?? "";
+  return last.replace(/^[0-9a-z]+-/, "") || last;
 }
 
 /** The Notability note name the overnight review looks for. */
