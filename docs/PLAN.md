@@ -133,3 +133,14 @@ One university meeting (a timed event from Sheilta, Opal or a mail update; not G
 - RPCs event_edit_set / event_edit_clear do the row + the record in one step (setting it back to the calendar's version removes the record); a tutorial's meetup_notes and meetup_files follow a change of day. Up to 60 days from the calendar's date.
 - UI: week grid drag/resize (undo toast), day panel "שינוי מועד", pencil on the course's meetups tab and on Today's tutorial rows. getEvents attaches UserEvent.edit (the original).
 - Tests: src/lib/__tests__/eventEdit.test.ts; the SQL was run on a local Postgres (pglite) with re-sync scenarios; UI checked in the browser on a harness with invented data.
+
+## UNIT PRACTICE (6.12.2026, 0047 applied)
+
+Spec `docs/superpowers/specs/2026-12-06-unit-practice-design.md`, plan `docs/superpowers/plans/2026-12-06-unit-practice.md`.
+Per unit: knowledge check (≥ pass_pct, default 80, on the latest complete run) → exam-style questions with inline
+checkpoints → self-check (solution + checklist, grade full/partial/none) + overnight review of the Notability note
+`תרגול <course> יחידה <u> שאלה <n>`. Content tables (practice_units, knowledge_items, practice_questions,
+practice_parts, practice_checkpoints) are readable by signed-in users; authored as JSON in `content/practice/<course>/`
+and loaded with `node --import jiti/register scripts/practice-seed.mjs <file>` (prints SQL; natural-key upserts keep ids,
+so re-seeding keeps answers and grades). Follow-ups written overnight use n ≥ 101. Per-user tables: knowledge_runs,
+knowledge_answers, checkpoint_picks, part_attempts, part_grades, practice_reviews, practice_review_comments.
