@@ -8,6 +8,7 @@ import type { Failed } from "@/app/guard";
 import * as B from "@/app/bookActions";
 import * as H from "@/app/hobbyActions";
 import * as G from "@/app/goalActions";
+import * as U from "@/app/unitPracticeActions";
 
 function w<P extends unknown[], R>(f: (...a: P) => Promise<R>) {
   return async (...a: P): Promise<Exclude<R, Failed>> => {
@@ -211,3 +212,11 @@ export const getHintLog = w(Tools.getHintLog);
 export const getProofReview = w(Tools.getProofReview);
 export const requestProofReview = w(Tools.requestProofReview);
 export const setReviewCommentResolved = w(Tools.setReviewCommentResolved);
+
+export const startKnowledgeRun = w(U.startKnowledgeRun);
+export const answerKnowledge = w(U.answerKnowledge);
+export const pickCheckpoint = w(U.pickCheckpoint);
+export const markAttempted = w(U.markAttempted);
+export const gradePart = w(U.gradePart);
+export const requestReview = w(U.requestReview);
+export const resolveReviewComment = w(U.resolveReviewComment);

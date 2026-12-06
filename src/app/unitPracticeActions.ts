@@ -1,0 +1,138 @@
+"use server";
+/**
+ * Unit practice writes (/study/units): knowledge-check answers, checkpoint picks (checked here, so
+ * the answers never reach the browser before a pick), "ניסיתי", self-grades, review requests and
+ * ticking review comments. Rules in lib/unitPractice/progress.
+ */
+import { refresh } from "next/cache";
+import { action, must } from "@/app/guard";
+import { addStuck } from "@/app/actions";
+import { reviewNoteName, solutionVisible, stuckTopic, type Grade } from "@/lib/unitPractice/progress";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+function id(v: string, what: string): string {
+  if (!UUID.test(v)) throw new Error(`${what} לא תקין`);
+  return v;
+}
+
+/** Starts a sitting of the unit's knowledge check. */
+export async function startKnowledgeRun(unitId: string) {
+  return action("startKnowledgeRun", async ({ supabase, userId }) => {
+    const { data } = must(await supabase.from("knowledge_runs").insert({ user_id: userId, unit_id: id(unitId, "יחידה") }).select("id").single());
+    return { runId: data!.id as string };
+  });
+}
+
+/**
+ * One answer in a run. When every item of the unit has an answer, the run is completed with its
+ * score; returns the score then.
+ */
+export async function answerKnowledge(runId: string, itemId: string, correct: boolean) {
+  return action("answerKnowledge", async ({ supabase, userId }) => {
+    const { data: run } = must(await supabase.from("knowledge_runs").select("id, unit_id, completed_at").match({ id: id(runId, "סבב"), user_id: userId }).single());
+    if (run!.completed_at) throw new Error("הסבב הזה כבר הסתיים");
+    must(
+      await supabase
+        .from("knowledge_answers")
+        .upsert({ user_id: userId, run_id: runId, item_id: id(itemId, "פריט"), correct: !!correct }, { onConflict: "run_id,item_id" }),
+    );
+    const [items, answers] = await Promise.all([
+      supabase.from("knowledge_items").select("id").eq("unit_id", run!.unit_id),
+      supabase.from("knowledge_answers").select("item_id, correct").eq("run_id", runId),
+    ]);
+    const total = items.data?.length ?? 0;
+    const got = new Map((answers.data ?? []).map((a) => [a.item_id as string, a.correct as boolean]));
+    const all = total > 0 && (items.data ?? []).every((i) => got.has(i.id as string));
+    if (!all) return { done: false as const };
+    const right = [...got.values()].filter(Boolean).length;
+    must(await supabase.from("knowledge_runs").update({ total, correct: right, completed_at: new Date().toISOString() }).match({ id: runId, user_id: userId }));
+    refresh();
+    return { done: true as const, total, correct: right };
+  });
+}
+
+/** A checkpoint pick: checked on the server; the explanation (and nudge when wrong) come back. */
+export async function pickCheckpoint(checkpointId: string, option: number) {
+  return action("pickCheckpoint", async ({ supabase, userId }) => {
+    const { data: c } = must(
+      await supabase.from("practice_checkpoints").select("answer, options, explanation, nudge").eq("id", id(checkpointId, "נקודת ביקורת")).single(),
+    );
+    const n = Array.isArray(c!.options) ? c!.options.length : 0;
+    if (!Number.isInteger(option) || option < 0 || option >= n) throw new Error("בחירה לא תקינה");
+    const correct = option === c!.answer;
+    must(await supabase.from("checkpoint_picks").insert({ user_id: userId, checkpoint_id: checkpointId, option, correct }));
+    return { correct, explanation: c!.explanation as string, nudge: correct ? null : (c!.nudge as string) };
+  });
+}
+
+/** "ניסיתי": opens the part's solution when every checkpoint has a pick. */
+export async function markAttempted(partId: string) {
+  return action("markAttempted", async ({ supabase, userId }) => {
+    const { data: p } = must(
+      await supabase.from("practice_parts").select("id, solution, checklist, practice_checkpoints(id)").eq("id", id(partId, "סעיף")).single(),
+    );
+    const cps = ((p!.practice_checkpoints as { id: string }[]) ?? []).map((c) => c.id);
+    const picks = cps.length ? await supabase.from("checkpoint_picks").select("checkpoint_id").eq("user_id", userId).in("checkpoint_id", cps) : { data: [] };
+    const picked = new Set((picks.data ?? []).map((x) => x.checkpoint_id as string));
+    if (!solutionVisible(cps, picked, true)) throw new Error("קודם עונים על נקודות הביקורת של הסעיף");
+    must(await supabase.from("part_attempts").upsert({ user_id: userId, part_id: partId }, { onConflict: "user_id,part_id", ignoreDuplicates: true }));
+    return { solution: p!.solution as string, checklist: (p!.checklist as string[]) ?? [] };
+  });
+}
+
+/** Self-grade of a part. Partial or none adds a stuck point so the planner weighs the course. */
+export async function gradePart(partId: string, grade: Grade, ticks: number[], note?: string) {
+  return action("gradePart", async ({ supabase, userId }) => {
+    if (!["full", "partial", "none"].includes(grade)) throw new Error("ציון לא תקין");
+    const { data: p } = must(
+      await supabase
+        .from("practice_parts")
+        .select("label, checklist, practice_questions(n, practice_units(title, course_code))")
+        .eq("id", id(partId, "סעיף"))
+        .single(),
+    );
+    const { data: att } = await supabase.from("part_attempts").select("part_id").match({ user_id: userId, part_id: partId }).maybeSingle();
+    if (!att) throw new Error("קודם מסמנים ׳ניסיתי׳ ורואים את הפתרון");
+    const max = Array.isArray(p!.checklist) ? p!.checklist.length : 0;
+    const clean = [...new Set(ticks.filter((t) => Number.isInteger(t) && t >= 0 && t < max))].sort((a, b) => a - b);
+    must(
+      await supabase.from("part_grades").insert({
+        user_id: userId,
+        part_id: partId,
+        grade,
+        checklist_ticks: clean,
+        note: note?.trim().slice(0, 1000) || null,
+      }),
+    );
+    if (grade !== "full") {
+      const q = p!.practice_questions as unknown as { n: number; practice_units: { title: string; course_code: string } };
+      const r = await addStuck({ topic: stuckTopic(q.practice_units.title, q.n, p!.label as string), course_code: q.practice_units.course_code });
+      if (r && typeof r === "object" && "failed" in r) throw new Error(r.failed);
+    }
+    refresh();
+  });
+}
+
+/** Queues the overnight review of a question; returns the Notability note name to use. */
+export async function requestReview(questionId: string) {
+  return action("requestReview", async ({ supabase, userId, isAdmin }) => {
+    if (!isAdmin) throw new Error("הבדיקה הלילית זמינה כרגע רק לבעל האתר");
+    const { data: q } = must(
+      await supabase.from("practice_questions").select("id, n, practice_units(unit, course_code)").eq("id", id(questionId, "שאלה")).single(),
+    );
+    const u = q!.practice_units as unknown as { unit: number; course_code: string };
+    const noteName = reviewNoteName(u.course_code, u.unit, q!.n as number);
+    const { data: open } = await supabase.from("practice_reviews").select("id").match({ user_id: userId, question_id: questionId, status: "pending" }).limit(1);
+    if (open?.length) return { noteName };
+    must(await supabase.from("practice_reviews").insert({ user_id: userId, question_id: questionId, note_name: noteName }));
+    refresh();
+    return { noteName };
+  });
+}
+
+export async function resolveReviewComment(commentId: string, resolved: boolean) {
+  return action("resolveReviewComment", async ({ supabase, userId }) => {
+    must(await supabase.from("practice_review_comments").update({ resolved: !!resolved }).match({ id: id(commentId, "הערה"), user_id: userId }));
+    refresh();
+  });
+}
