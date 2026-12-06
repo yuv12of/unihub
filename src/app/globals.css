@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
 
 /*
   Unihub visual system.
@@ -690,3 +691,9 @@ main:has(.page-wide) { max-width: none; }
     background: linear-gradient(transparent 62%, color-mix(in srgb, var(--highlight) 35%, transparent) 62% 94%, transparent 94%);
   }
 }
+
+/* Practice math (components/Tex): Hebrew text right-to-left, every formula isolated left-to-right. */
+.tex-block { direction: rtl; line-height: 1.75; }
+.tex-math { direction: ltr; unicode-bidi: isolate; }
+.tex-display { direction: ltr; overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+.tex-block .katex { font-size: 1.08em; }
