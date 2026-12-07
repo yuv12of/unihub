@@ -5,7 +5,7 @@ import { semesterSlug } from "@/lib/assignmentFiles";
 import { safeFile } from "@/lib/meetupShare";
 import { BUCKET } from "@/lib/practiceAttach";
 import { defaultShort, semester } from "@/lib/semester";
-import { parseQuestionNumbers, questionLabel, signShare, unitLabel } from "@/lib/unitPractice/share";
+import { courseCode, parseQuestionNumbers, questionLabel, signShare, unitLabel, unitRef } from "@/lib/unitPractice/share";
 
 /**
  * The iPad Shortcut "Unihub תרגול" (Notability → share → Unihub תרגול). Auth: Authorization: Bearer
@@ -14,18 +14,20 @@ import { parseQuestionNumbers, questionLabel, signShare, unitLabel } from "@/lib
  *   GET ?course=<code>  → { "<unit label>": "<unit id>" }
  *   GET ?unit=<id>      → ["שאלה 1 · …", …]                     (pick several: the questions in the file)
  *   POST { name, unit, questions } → { upload, finish, message } (PUT the file to upload, then POST finish)
+ * course may also be the picked label ("אינפי 1 (20474)"), and unit the picked label ("יחידה 2 · …")
+ * when course is given too, so the Shortcut can skip "Get Dictionary Value". An empty course/unit is an
+ * error (it used to fall back to the course list, which looked like being asked for the course again).
  * The overnight review is the owner's, so only the owner's account may use it.
  */
 
-const UUID = /^[0-9a-f-]{36}$/i;
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 async function caller(req: Request) {
   const c = await bookCaller(req);
-  if (!c) return { res: fail("צריך מפתח תקין (הגדרות ← חיבור ל־Google)", 401) } as const;
+  if (!c) return { res: fail("צריך מפתח תקין (הגדרות ← חיבור ל־Google)", 401) };
   const { data: p } = await c.admin.from("profiles").select("is_admin").eq("id", c.uid).maybeSingle();
-  if (!p?.is_admin) return { res: fail("הבדיקה הלילית זמינה כרגע רק לבעל האתר", 403) } as const;
-  return { c } as const;
+  if (!p?.is_admin) return { res: fail("הבדיקה הלילית זמינה כרגע רק לבעל האתר", 403) };
+  return { c };
 }
 
 async function courseLabels(admin: SupabaseClient, uid: string): Promise<Record<string, string>> {
@@ -45,23 +47,39 @@ async function courseLabels(admin: SupabaseClient, uid: string): Promise<Record<
   return out;
 }
 
+/** The unit the Shortcut means: by id, or by number within the course. */
+type UnitRow = { id: string; unit: number; course_code: string };
+async function findUnit(admin: SupabaseClient, unit: unknown, course: unknown): Promise<{ unit: UnitRow; error?: undefined } | { error: string; unit?: undefined }> {
+  const ref = unitRef(unit);
+  if (!ref) return { error: "לא התקבלה יחידה: בכתובת או בשדה unit צריך להופיע המשתנה של היחידה שנבחרה (ולא ריק)." };
+  if ("id" in ref) {
+    const { data } = await admin.from("practice_units").select("id, unit, course_code").eq("id", ref.id).maybeSingle();
+    return data ? { unit: data as UnitRow } : { error: "היחידה לא נמצאה" };
+  }
+  const code = courseCode(course);
+  if (!code) return { error: "כשהיחידה נשלחת בשמה, צריך לשלוח גם את הקורס (course)." };
+  const { data } = await admin.from("practice_units").select("id, unit, course_code").match({ course_code: code, unit: ref.unit }).maybeSingle();
+  return data ? { unit: data as UnitRow } : { error: `אין יחידה ${ref.unit} בקורס ${code}` };
+}
+
 export async function GET(req: Request) {
   await connection();
   const r = await caller(req);
   if ("res" in r) return r.res;
   const { admin, uid } = r.c;
   const url = new URL(req.url);
-  const course = url.searchParams.get("course");
-  const unit = url.searchParams.get("unit");
+  const q = url.searchParams;
 
-  if (unit) {
-    if (!UUID.test(unit)) return fail("יחידה לא תקינה", 400);
-    const { data } = await admin.from("practice_questions").select("n, title").eq("unit_id", unit).order("n");
+  if (q.has("unit")) {
+    const u = await findUnit(admin, q.get("unit"), q.get("course"));
+    if (u.error !== undefined) return fail(u.error, 400);
+    const { data } = await admin.from("practice_questions").select("n, title").eq("unit_id", u.unit.id).order("n");
     if (!data?.length) return fail("אין שאלות ביחידה הזו", 404);
-    return Response.json(data.map((q) => questionLabel(q.n as number, q.title as string)));
+    return Response.json(data.map((x) => questionLabel(x.n as number, x.title as string)));
   }
-  if (course) {
-    if (!/^\d{5}$/.test(course)) return fail("קורס לא תקין", 400);
+  if (q.has("course")) {
+    const course = courseCode(q.get("course"));
+    if (!course) return fail("לא התקבל קורס: הכתובת צריכה להסתיים במשתנה של הקורס שנבחר (ולא ריק).", 400);
     const { data } = await admin.from("practice_units").select("id, unit, title").eq("course_code", course).order("position");
     if (!data?.length) return fail("אין יחידות תרגול לקורס הזה", 404);
     return Response.json(Object.fromEntries(data.map((u) => [unitLabel(u.unit as number, u.title as string), u.id as string])));
@@ -77,11 +95,11 @@ export async function POST(req: Request) {
   if ("res" in r) return r.res;
   const { admin, uid } = r.c;
   const url = new URL(req.url);
-  const body = (await req.json().catch(() => ({}))) as { name?: string; unit?: string; questions?: unknown };
-  const unitId = String(body.unit ?? "").trim();
-  if (!UUID.test(unitId)) return fail("לא נבחרה יחידה", 400);
-  const { data: unit } = await admin.from("practice_units").select("id, unit, course_code").eq("id", unitId).maybeSingle();
-  if (!unit) return fail("היחידה לא נמצאה", 404);
+  const body = (await req.json().catch(() => ({}))) as { name?: string; unit?: string; course?: string; questions?: unknown };
+  const found = await findUnit(admin, body.unit, body.course);
+  if (found.error !== undefined) return fail(found.error, 400);
+  const unit = found.unit;
+  const unitId = unit.id as string;
   const ns = parseQuestionNumbers(body.questions);
   if (!ns.length) return fail("לא נבחרו שאלות", 400);
   const { data: qs } = await admin.from("practice_questions").select("id, n").eq("unit_id", unitId).in("n", ns);

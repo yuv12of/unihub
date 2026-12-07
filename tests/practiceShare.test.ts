@@ -32,3 +32,29 @@ describe("signShare", () => {
     expect(unsignShare(signShare({ ...p, exp: Date.now() - 1 }, "k"), "k")).toBeNull();
   });
 });
+
+import { courseCode, unitRef } from "@/lib/unitPractice/share";
+describe("courseCode", () => {
+  it("takes the code or the picked label", () => {
+    expect(courseCode("20474")).toBe("20474");
+    expect(courseCode("אינפי 1 (20474)")).toBe("20474");
+  });
+  it("is null for an empty or unrelated value", () => {
+    expect(courseCode("")).toBeNull();
+    expect(courseCode("אינפי")).toBeNull();
+    expect(courseCode(null)).toBeNull();
+  });
+});
+describe("unitRef", () => {
+  it("takes a unit id", () => {
+    expect(unitRef("0a2b3c4d-1111-2222-3333-444455556666")).toEqual({ id: "0a2b3c4d-1111-2222-3333-444455556666" });
+  });
+  it("takes the picked label or a unit number", () => {
+    expect(unitRef("יחידה 2 · סדרות וגבולות")).toEqual({ unit: 2 });
+    expect(unitRef("3")).toEqual({ unit: 3 });
+  });
+  it("is null when empty", () => {
+    expect(unitRef("")).toBeNull();
+    expect(unitRef("   ")).toBeNull();
+  });
+});

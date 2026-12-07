@@ -8,6 +8,20 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const questionLabel = (n: number, title: string) => `שאלה ${n} · ${title}`;
 export const unitLabel = (unit: number, title: string) => `יחידה ${unit} · ${title}`;
 
+/** The course from the Shortcut: its code, or the picked label "אינפי 1 (20474)". */
+export function courseCode(v: unknown): string | null {
+  const m = /(?:^|\D)(\d{5})(?:\D|$)/.exec(String(v ?? ""));
+  return m ? m[1] : null;
+}
+
+/** The unit from the Shortcut: its id, the picked label "יחידה 2 · …", or just the number. */
+export function unitRef(v: unknown): { id: string } | { unit: number } | null {
+  const s = String(v ?? "").trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return { id: s };
+  const m = /^(?:יחידה\s*)?(\d{1,2})(?:\s|·|$)/.exec(s);
+  return m ? { unit: Number(m[1]) } : null;
+}
+
 /** Question numbers from what the Shortcut sends back: labels, numbers, or one newline-joined string. */
 export function parseQuestionNumbers(picked: unknown): number[] {
   const items = Array.isArray(picked) ? picked : String(picked ?? "").split(/\r?\n/);

@@ -524,11 +524,16 @@ function PracticeShortcut({ origin, token }: { origin: string; token: string | n
             אחריו <span className={step}>בחירה מתוך רשימה</span> (Choose from List) על התוצאה, עם ההנחיה &quot;איזה קורס?&quot;, ואז{" "}
             <span className={step}>קבלת ערך מילון</span> (Get Dictionary Value): ערך עבור המפתח <b>הפריט הנבחר</b> מתוך <b>תוכן ה־URL</b>. שנו את שם
             המשתנה של התוצאה ל־<b dir="ltr">course</b> (לחיצה ארוכה ← שינוי שם), או הוסיפו <span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">course</b>.
+            <span className="mt-1 block text-ink-soft">
+              שימו לב: בפעולה <b>קבלת ערך מילון</b>, השדה <b>מילון</b> מתמלא לבד ב&quot;פריט נבחר&quot;. צריך ללחוץ עליו ולבחור את <b>תוכן ה־URL</b> הראשון,
+              אחרת הקורס יוצא ריק. (אפשר גם לוותר על הפעולה הזו ולשים בכתובת ישר את <b>הפריט הנבחר</b>: השרת מבין גם &quot;אינפי 1 (20474)&quot;.)
+            </span>
           </li>
           <li>
             <b>היחידה:</b> עוד <span className={step}>קבלת תוכן מ־URL</span> לכתובת <span dir="ltr" className="font-mono">{api}?course=</span> ואחריה המשתנה{" "}
             <b dir="ltr">course</b>, עם אותה כותרת <b dir="ltr">Authorization</b>. אחריו <span className={step}>בחירה מתוך רשימה</span> (&quot;איזו יחידה?&quot;),{" "}
-            <span className={step}>קבלת ערך מילון</span> לפריט הנבחר, ו<span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">unit</b>.
+            <span className={step}>קבלת ערך מילון</span> לפריט הנבחר מתוך <b>תוכן ה־URL</b> של שלב היחידה (גם כאן לבחור את המילון ידנית), ו
+            <span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">unit</b>.
           </li>
           <li>
             <b>השאלות:</b> <span className={step}>קבלת תוכן מ־URL</span> לכתובת <span dir="ltr" className="font-mono">{api}?unit=</span> ואחריה המשתנה{" "}
