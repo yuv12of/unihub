@@ -221,3 +221,4 @@ export const gradePart = w(U.gradePart);
 export const requestReview = w(U.requestReview);
 export const resolveReviewComment = w(U.resolveReviewComment);
 export const attachPracticeSolution = w(U.attachPracticeSolution);
+export const attachUnitSolution = w(U.attachUnitSolution);
