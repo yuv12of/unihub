@@ -406,6 +406,7 @@ async function Settings() {
                   )}
                 </section>
                 <ShareShortcut origin={origin} token={ingest} />
+                <PracticeShortcut origin={origin} token={ingest} />
               </div>
             ),
           },
@@ -483,6 +484,76 @@ function ShareShortcut({ origin, token }: { origin: string; token: string | null
           <li className="text-ink-soft">
             לקבצי מנחה: שכפלו את הקיצור, קראו לו &quot;Unihub מנחה&quot; והוסיפו ל־JSON שדה <b dir="ltr">kind</b> עם הערך <b dir="ltr">slides</b>. אפשר גם שדה{" "}
             <b dir="ltr">course</b> (מספר או שם קצר) כדי לבחור קורס.
+          </li>
+        </ol>
+      ) : (
+        <p className="mt-3 text-sm">קודם צריך מפתח: לחצו &quot;התחלת חיבור הדואר&quot; למעלה.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings → Google tab: the iPad Shortcut "Unihub תרגול" — share a practice PDF from Notability, pick
+ * course, unit and the questions in the file from pop-up lists, and it goes to tonight's review
+ * (api/share/practice). The server answers each list; the Shortcut only shows them.
+ */
+function PracticeShortcut({ origin, token }: { origin: string; token: string | null }) {
+  const step = "rounded bg-bg px-1.5 py-0.5 font-medium";
+  const api = `${origin}/api/share/practice`;
+  return (
+    <section id="practice-share" className="panel mt-6 scroll-mt-24 p-5 sm:p-6" aria-labelledby="practice-share-title">
+      <h2 id="practice-share-title" className="section-title">
+        שיתוף פתרון תרגול מ־Notability
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+        קיצור דרך שני ב־iPad: ב־Notability בוחרים <b>שיתוף</b> ← <b>Unihub תרגול</b>, בוחרים קורס, יחידה ואילו שאלות יש בקובץ, וה־PDF נשלח לבדיקה הלילה
+        (תרגול לפי יחידות). כדאי לכתוב &quot;שאלה 1&quot;, &quot;שאלה 2&quot;… בראש כל שאלה בפתק. בונים אותו פעם אחת, כ־10 דקות:
+      </p>
+      {token ? (
+        <ol className="mt-4 max-w-2xl list-decimal space-y-3 ps-5 text-sm leading-relaxed">
+          <li>
+            באפליקציית <b>קיצורים</b> צרו קיצור חדש בשם <b>Unihub תרגול</b>. בהגדרות שלו (סמל i) הפעילו <span className={step}>הצג בגיליון השיתוף</span> וסמנו רק{" "}
+            <b>PDF</b>.
+          </li>
+          <li>
+            <b>הקורס:</b> <span className={step}>קבלת תוכן מ־URL</span> (Get Contents of URL) לכתובת:
+            <CopyField value={api} />
+            שיטה <b dir="ltr">GET</b>, ובכותרות <b dir="ltr">Authorization</b> עם הערך:
+            <CopyField value={`Bearer ${token}`} />
+            אחריו <span className={step}>בחירה מתוך רשימה</span> (Choose from List) על התוצאה, עם ההנחיה &quot;איזה קורס?&quot;, ואז{" "}
+            <span className={step}>קבלת ערך מילון</span> (Get Dictionary Value): ערך עבור המפתח <b>הפריט הנבחר</b> מתוך <b>תוכן ה־URL</b>. שנו את שם
+            המשתנה של התוצאה ל־<b dir="ltr">course</b> (לחיצה ארוכה ← שינוי שם), או הוסיפו <span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">course</b>.
+          </li>
+          <li>
+            <b>היחידה:</b> עוד <span className={step}>קבלת תוכן מ־URL</span> לכתובת <span dir="ltr" className="font-mono">{api}?course=</span> ואחריה המשתנה{" "}
+            <b dir="ltr">course</b>, עם אותה כותרת <b dir="ltr">Authorization</b>. אחריו <span className={step}>בחירה מתוך רשימה</span> (&quot;איזו יחידה?&quot;),{" "}
+            <span className={step}>קבלת ערך מילון</span> לפריט הנבחר, ו<span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">unit</b>.
+          </li>
+          <li>
+            <b>השאלות:</b> <span className={step}>קבלת תוכן מ־URL</span> לכתובת <span dir="ltr" className="font-mono">{api}?unit=</span> ואחריה המשתנה{" "}
+            <b dir="ltr">unit</b>, עם הכותרת. אחריו <span className={step}>בחירה מתוך רשימה</span> (&quot;אילו שאלות בקובץ?&quot;) עם{" "}
+            <span className={step}>בחירה מרובה</span> (Select Multiple) מופעל, ו<span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">questions</b>.
+          </li>
+          <li>
+            <b>שליחה:</b> <span className={step}>קבלת תוכן מ־URL</span> לכתובת <span dir="ltr" className="font-mono">{api}</span>, שיטה <b dir="ltr">POST</b>, עם הכותרת,
+            וגוף <b dir="ltr">JSON</b> עם שלושה שדות: <b dir="ltr">name</b> (טקסט: <b>קלט הקיצור</b> ← <b>שם</b>), <b dir="ltr">unit</b> (טקסט: המשתנה{" "}
+            <b dir="ltr">unit</b>), <b dir="ltr">questions</b> (מערך: המשתנה <b dir="ltr">questions</b>).
+          </li>
+          <li>
+            <span className={step}>קבלת ערך מילון</span> עם המפתח <b dir="ltr">upload</b>, ואחריו <span className={step}>קבלת תוכן מ־URL</span> לכתובת שהתקבלה:
+            שיטה <b dir="ltr">PUT</b>, גוף <b>קובץ</b> עם <b>קלט הקיצור</b>.
+          </li>
+          <li>
+            עוד <span className={step}>קבלת ערך מילון</span> עם המפתח <b dir="ltr">finish</b>, מתוך התוצאה של שלב 5, ואחריו <span className={step}>קבלת תוכן מ־URL</span>{" "}
+            לכתובת הזו בשיטה <b dir="ltr">POST</b>.
+          </li>
+          <li>
+            לסיום <span className={step}>הצגת הודעה</span> עם התוצאה האחרונה: &quot;נשלח לבדיקה הלילה: יחידה 1, שאלות 1, 2, 3, 4.&quot;
+          </li>
+          <li className="text-ink-soft">
+            אם משהו לא בסדר (מפתח שגוי, יחידה בלי שאלות), השרת מחזיר שדה <b dir="ltr">error</b> עם הסבר בעברית. כדי לראות אותו, אפשר להוסיף{" "}
+            <span className={step}>הצגת תוצאה</span> אחרי כל שלב בזמן הבנייה, ולמחוק אחר כך.
           </li>
         </ol>
       ) : (
