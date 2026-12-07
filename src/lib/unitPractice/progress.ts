@@ -105,3 +105,13 @@ export function unusedPaths(replaced: (string | null)[], stillUsed: (string | nu
   const used = new Set([current, ...stillUsed.filter(Boolean)]);
   return [...new Set(replaced.filter((p): p is string => !!p && !used.has(p)))];
 }
+
+/** Latest upload wins: a waiting review takes a new file only from a request made at the same time or later. */
+export function isNewerRequest(existing: string | null | undefined, incoming: string): boolean {
+  return !existing || Date.parse(incoming) >= Date.parse(existing);
+}
+
+/** The database's "one waiting review per question" rule (unique index) rejected an insert. */
+export function isUniqueViolation(err: { code?: string; message?: string } | null | undefined): boolean {
+  return err?.code === "23505";
+}

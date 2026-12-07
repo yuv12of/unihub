@@ -175,3 +175,17 @@ describe("unusedPaths", () => {
     expect(unusedPaths(["new.pdf", "", "a.pdf", "a.pdf"], [], "new.pdf")).toEqual(["a.pdf"]);
   });
 });
+
+import { isNewerRequest, isUniqueViolation } from "@/lib/unitPractice/progress";
+describe("latest upload wins", () => {
+  it("replaces a waiting review only with a request made at the same time or later", () => {
+    expect(isNewerRequest("2026-12-07T11:20:00.000Z", "2026-12-07T11:23:00.000Z")).toBe(true);
+    expect(isNewerRequest("2026-12-07T11:23:00.000Z", "2026-12-07T11:20:00.000Z")).toBe(false);
+    expect(isNewerRequest(null, "2026-12-07T11:20:00.000Z")).toBe(true);
+  });
+  it("recognises the one-waiting-review rule firing", () => {
+    expect(isUniqueViolation({ code: "23505", message: "duplicate key" })).toBe(true);
+    expect(isUniqueViolation({ code: "42P01", message: "missing" })).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
+  });
+});
