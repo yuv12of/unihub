@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { semesterSlug } from "@/lib/assignmentFiles";
 import { semester } from "@/lib/semester";
 import { adminClient } from "@/lib/supabase/admin";
-import { reviewNoteName, unusedPaths } from "@/lib/unitPractice/progress";
+import { isNewerRequest, isUniqueViolation, reviewNoteName, unusedPaths } from "@/lib/unitPractice/progress";
 
 export const BUCKET = "assignment-files";
 const WEEK = 7 * 24 * 3600;
@@ -38,24 +38,45 @@ export async function attachSolution(supabase: SupabaseClient, userId: string, q
   if (!signed?.signedUrl) throw new Error("הקובץ לא נמצא אחרי ההעלאה. נסו שוב.");
   const row = { solution_path: path, solution_url: signed.signedUrl, requested_at: new Date().toISOString() };
   const replaced: (string | null)[] = [];
-  for (const q of qs ?? []) {
-    const u = q.practice_units as unknown as { unit: number; course_code: string };
+  let took = 0;
+  // Latest upload wins: one waiting review per question (unique index practice_reviews_one_pending);
+  // a waiting review takes this file only if this request is at least as new as its current one.
+  const replaceWaiting = async (questionId: string) => {
     const { data: waiting } = await supabase
       .from("practice_reviews")
-      .select("id, solution_path")
-      .match({ user_id: userId, question_id: q.id, status: "pending" })
+      .select("id, solution_path, requested_at")
+      .match({ user_id: userId, question_id: questionId, status: "pending" })
       .limit(1);
-    if (waiting?.length) {
-      ok(await supabase.from("practice_reviews").update(row).match({ id: waiting[0].id, user_id: userId }));
-      replaced.push(waiting[0].solution_path as string | null);
-    } else {
-      ok(
+    const w = waiting?.[0];
+    if (!w) return false;
+    if (isNewerRequest(w.requested_at as string, row.requested_at)) {
+      const { data: done } = ok(
         await supabase
           .from("practice_reviews")
-          .insert({ user_id: userId, question_id: q.id, note_name: reviewNoteName(u.course_code, u.unit, q.n as number), ...row }),
+          .update(row)
+          .match({ id: w.id, user_id: userId, status: "pending" })
+          .lte("requested_at", row.requested_at)
+          .select("id"),
       );
+      if (done?.length) {
+        replaced.push(w.solution_path as string | null);
+        took++;
+      }
     }
+    return true;
+  };
+  for (const q of qs ?? []) {
+    const u = q.practice_units as unknown as { unit: number; course_code: string };
+    if (await replaceWaiting(q.id as string)) continue;
+    const ins = await supabase
+      .from("practice_reviews")
+      .insert({ user_id: userId, question_id: q.id, note_name: reviewNoteName(u.course_code, u.unit, q.n as number), ...row });
+    if (!ins.error) took++;
+    else if (isUniqueViolation(ins.error)) await replaceWaiting(q.id as string); // another upload got there a moment earlier
+    else throw new Error(ins.error.message);
   }
+  // a newer upload already holds every question: this file isn't used, so don't keep it
+  if (!took) await admin.storage.from(BUCKET).remove([path]).catch(() => {});
   if (replaced.some(Boolean)) {
     const { data: inUse } = await supabase
       .from("practice_reviews")

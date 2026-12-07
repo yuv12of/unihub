@@ -144,3 +144,7 @@ practice_parts, practice_checkpoints) are readable by signed-in users; authored 
 and loaded with `node scripts/practice-seed.mjs <file>` (prints SQL; natural-key upserts keep ids,
 so re-seeding keeps answers and grades). Follow-ups written overnight use n ≥ 101. Per-user tables: knowledge_runs,
 knowledge_answers, checkpoint_picks, part_attempts, part_grades, practice_reviews, practice_review_comments.
+LATEST UPLOAD WINS (7.12.2026, 0048 applied): one waiting practice review per question (unique partial index
+practice_reviews_one_pending). lib/practiceAttach: a waiting review takes a new file only from a request at least as new
+(isNewerRequest, update guarded by requested_at); an insert that hits the index updates the waiting review instead; a file
+that ends up used by no question is deleted. Re-sharing before the 05:25 run replaces the file.
