@@ -11,7 +11,7 @@ import { addStuck, resolveStuck } from "@/app/actions";
 import { semesterSlug } from "@/lib/assignmentFiles";
 import { semester } from "@/lib/semester";
 import { adminClient } from "@/lib/supabase/admin";
-import { reviewNoteName, solutionVisible, stuckChange, stuckTopic, type Grade } from "@/lib/unitPractice/progress";
+import { reviewNoteName, solutionVisible, stuckChange, stuckTopic, unusedPaths, type Grade } from "@/lib/unitPractice/progress";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 function id(v: string, what: string): string {
@@ -151,42 +151,79 @@ export async function resolveReviewComment(commentId: string, resolved: boolean)
 const BUCKET = "assignment-files";
 const WEEK = 7 * 24 * 3600;
 
+type Sb = Parameters<Parameters<typeof action>[1]>[0]["supabase"];
+
 /**
- * Attaches the PDF I just uploaded (assignmentUploadUrl, then PUT) to the question's overnight review.
- * A waiting request gets the new file; otherwise a new request is made (so re-uploading after a done
- * review asks for a fresh one). The task gets a 7-day signed link; the replaced copy is removed.
+ * Attaches an uploaded PDF (assignmentUploadUrl, then PUT) to the overnight review of each given
+ * question of one course: a waiting request gets the new file, otherwise a new request is made (so
+ * re-uploading after a done review asks for a fresh one). The task gets a 7-day signed link. Replaced
+ * files are removed from storage unless another review still uses them (one unit PDF can serve
+ * several questions).
  */
-export async function attachPracticeSolution(questionId: string, file: { path: string; name: string }) {
-  return action("attachPracticeSolution", async ({ supabase, userId, isAdmin }) => {
-    if (!isAdmin) throw new Error("הבדיקה הלילית זמינה כרגע רק לבעל האתר");
-    const { data: q } = must(
-      await supabase.from("practice_questions").select("id, n, practice_units(unit, course_code)").eq("id", id(questionId, "שאלה")).single(),
-    );
-    const u = q!.practice_units as unknown as { unit: number; course_code: string };
-    const path = String(file?.path ?? "");
-    if (!path.startsWith(`${userId}/${u.course_code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) throw new Error("נתיב לא תקין");
-    if (!/\.pdf$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF");
-    const admin = adminClient();
-    if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
-    const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, WEEK);
-    if (!signed?.signedUrl) throw new Error("הקובץ לא נמצא אחרי ההעלאה. נסו שוב.");
+async function attach(supabase: Sb, userId: string, questionIds: string[], file: { path: string }) {
+  if (!questionIds.length) throw new Error("לא נבחרו שאלות");
+  const { data: qs } = must(await supabase.from("practice_questions").select("id, n, practice_units(unit, course_code)").in("id", questionIds));
+  if ((qs ?? []).length !== new Set(questionIds).size) throw new Error("שאלה לא נמצאה");
+  const units = (qs ?? []).map((q) => q.practice_units as unknown as { unit: number; course_code: string });
+  const course = units[0].course_code;
+  if (units.some((u) => u.course_code !== course)) throw new Error("כל השאלות צריכות להיות מאותו קורס");
+  const path = String(file?.path ?? "");
+  if (!path.startsWith(`${userId}/${course}/${semesterSlug(semester.semester)}/`) || path.includes("..")) throw new Error("נתיב לא תקין");
+  if (!/\.pdf$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF");
+  const admin = adminClient();
+  if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
+  const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, WEEK);
+  if (!signed?.signedUrl) throw new Error("הקובץ לא נמצא אחרי ההעלאה. נסו שוב.");
+  const row = { solution_path: path, solution_url: signed.signedUrl, requested_at: new Date().toISOString() };
+  const replaced: (string | null)[] = [];
+  for (const q of qs ?? []) {
+    const u = q.practice_units as unknown as { unit: number; course_code: string };
     const { data: waiting } = await supabase
       .from("practice_reviews")
       .select("id, solution_path")
-      .match({ user_id: userId, question_id: questionId, status: "pending" })
+      .match({ user_id: userId, question_id: q.id, status: "pending" })
       .limit(1);
-    const row = { solution_path: path, solution_url: signed.signedUrl, requested_at: new Date().toISOString() };
     if (waiting?.length) {
       must(await supabase.from("practice_reviews").update(row).match({ id: waiting[0].id, user_id: userId }));
-      const old = waiting[0].solution_path as string | null;
-      if (old && old !== path) await admin.storage.from(BUCKET).remove([old]).catch(() => {});
+      replaced.push(waiting[0].solution_path as string | null);
     } else {
       must(
         await supabase
           .from("practice_reviews")
-          .insert({ user_id: userId, question_id: questionId, note_name: reviewNoteName(u.course_code, u.unit, q!.n as number), ...row }),
+          .insert({ user_id: userId, question_id: q.id, note_name: reviewNoteName(u.course_code, u.unit, q.n as number), ...row }),
       );
     }
-    refresh();
+  }
+  if (replaced.some(Boolean)) {
+    const { data: inUse } = await supabase
+      .from("practice_reviews")
+      .select("solution_path")
+      .eq("user_id", userId)
+      .in("solution_path", replaced.filter(Boolean) as string[]);
+    const gone = unusedPaths(replaced, (inUse ?? []).map((r) => r.solution_path as string), path);
+    if (gone.length) await admin.storage.from(BUCKET).remove(gone).catch(() => {});
+  }
+  refresh();
+}
+
+/** One question's solution PDF, for tonight's review. */
+export async function attachPracticeSolution(questionId: string, file: { path: string; name: string }) {
+  return action("attachPracticeSolution", async ({ supabase, userId, isAdmin }) => {
+    if (!isAdmin) throw new Error("הבדיקה הלילית זמינה כרגע רק לבעל האתר");
+    await attach(supabase, userId, [id(questionId, "שאלה")], file);
+  });
+}
+
+/**
+ * One PDF with several questions of a unit (each headed "שאלה N"), for tonight's review of each of
+ * them. The review reads the file once and finds every question by its heading.
+ */
+export async function attachUnitSolution(unitId: string, questionIds: string[], file: { path: string; name: string }) {
+  return action("attachUnitSolution", async ({ supabase, userId, isAdmin }) => {
+    if (!isAdmin) throw new Error("הבדיקה הלילית זמינה כרגע רק לבעל האתר");
+    const ids = [...new Set((questionIds ?? []).map((q) => id(q, "שאלה")))];
+    const { data: qs } = must(await supabase.from("practice_questions").select("id").eq("unit_id", id(unitId, "יחידה")).in("id", ids));
+    if ((qs ?? []).length !== ids.length) throw new Error("השאלות לא שייכות ליחידה");
+    await attach(supabase, userId, ids, file);
   });
 }

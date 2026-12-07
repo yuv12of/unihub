@@ -7,6 +7,7 @@ import { Tex } from "@/components/Tex";
 import { KnowledgeCheck } from "@/components/unitPractice/KnowledgeCheck";
 import { PartView } from "@/components/unitPractice/PartView";
 import { ReviewPanel } from "@/components/unitPractice/ReviewPanel";
+import { UnitUpload } from "@/components/unitPractice/UnitUpload";
 import { getMyProfile } from "@/lib/userdata";
 import { getUnit, type QuestionView } from "@/lib/unitPracticeData";
 import { openCommentCount } from "@/lib/unitPractice/progress";
@@ -107,6 +108,9 @@ async function Unit({ params }: Pick<PageProps<"/study/units/[unitId]">, "params
               badge: openComments || undefined,
               panel: (
                 <div className="max-w-3xl space-y-6">
+                  {me?.is_admin && v.questions.length > 1 && (
+                    <UnitUpload unitId={v.unit.id} course={v.unit.course_code} questions={v.questions.map((q) => ({ id: q.id, n: q.n, title: q.title }))} />
+                  )}
                   {v.questions.map((q) => (
                     <section key={q.id} className="space-y-3 rounded-2xl border border-rule p-5">
                       <div className="flex flex-wrap items-center gap-2">

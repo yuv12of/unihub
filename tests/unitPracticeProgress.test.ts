@@ -165,3 +165,13 @@ describe("solutionFileName", () => {
     expect(solutionFileName(null)).toBeNull();
   });
 });
+
+import { unusedPaths } from "@/lib/unitPractice/progress";
+describe("unusedPaths", () => {
+  it("keeps a replaced file that other questions' reviews still use", () => {
+    expect(unusedPaths(["a.pdf", "b.pdf"], ["b.pdf", "c.pdf"], "new.pdf")).toEqual(["a.pdf"]);
+  });
+  it("never removes the file just uploaded, and drops empties and duplicates", () => {
+    expect(unusedPaths(["new.pdf", "", "a.pdf", "a.pdf"], [], "new.pdf")).toEqual(["a.pdf"]);
+  });
+});

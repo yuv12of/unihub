@@ -96,3 +96,12 @@ export function stuckChange(grade: Grade, hasOpen: boolean): "add" | "resolve" |
   if (grade === "full") return hasOpen ? "resolve" : "none";
   return hasOpen ? "none" : "add";
 }
+
+/**
+ * Replaced solution files that can be deleted from storage: not the one just uploaded and not one
+ * that any review still points at (one unit PDF can serve several questions).
+ */
+export function unusedPaths(replaced: (string | null)[], stillUsed: (string | null)[], current: string): string[] {
+  const used = new Set([current, ...stillUsed.filter(Boolean)]);
+  return [...new Set(replaced.filter((p): p is string => !!p && !used.has(p)))];
+}
