@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { meetupQuestionsToStuck, saveMeetupLinks, saveMeetupNote, setMeetupAsked, setMeetupAttended } from "@/app/act";
+import { editMeeting, meetupQuestionsToStuck, saveMeetupLinks, saveMeetupNote, setMeetupAsked, setMeetupAttended } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
 import { ReadChips } from "@/components/ReadChips";
 import { MeetupFiles } from "@/components/MeetupFiles";
 import type { MeetupFile } from "@/lib/meetupFiles";
-import { MARK_EXAM, MARK_Q, MATH_KEYS, MEETUP_LEAD, examLines, questionLines, stamp } from "@/lib/meetup";
+import { UNIVERSITY_SOURCES } from "@/lib/eventEdit";
+import { MARK_EXAM, MARK_Q, MATH_KEYS, MEETUP_LEAD, canMarkNotHeld, examLines, questionLines, stamp } from "@/lib/meetup";
 import type { ReadLink } from "@/lib/readings";
 import { duration, range } from "@/lib/time";
 
@@ -24,6 +25,12 @@ export interface MeetupData {
   number: number | null;
   total: number | null;
   nextDate: string | null;
+  /** the meeting's calendar row (null when the course has no meeting on this day) */
+  eventId: string | null;
+  /** cancelled by the university, or marked "didn't take place" by me: not counted in the numbering */
+  cancelled: boolean;
+  /** where the meeting came from: sheilta / opal / mail can be marked "didn't take place" */
+  source: string | null;
   liveUrl: string | null;
   recordingsUrl: string | null;
   group: string | null;
@@ -79,7 +86,7 @@ export function MeetupRoom({ data }: { data: MeetupData }) {
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
         <h1 className="font-display text-3xl sm:text-4xl">
           מצב מפגש{data.number ? ` ${data.number}` : ""}
-          {data.total ? <span className="text-ink-soft"> מתוך {data.total}</span> : null}
+          {data.cancelled ? <span className="text-ink-soft"> · לא התקיים</span> : data.total ? <span className="text-ink-soft"> מתוך {data.total}</span> : null}
         </h1>
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
@@ -97,11 +104,11 @@ export function MeetupRoom({ data }: { data: MeetupData }) {
         )}
       </p>
 
-      <StatusBar data={data} phase={phase} now={now} start={start} end={end} />
+      {data.cancelled ? <NotHeldBar data={data} /> : <StatusBar data={data} phase={phase} now={now} start={start} end={end} />}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-6">
-          {phase === "after" && <WrapUp data={data} body={body} />}
+          {phase === "after" && !data.cancelled && <WrapUp data={data} body={body} now={now} />}
           {phase === "after" && <Files data={data} ended />}
           <Notes data={data} now={now} live={phase === "live"} body={body} setBody={setBody} />
           {phase !== "after" && <Files data={data} ended={false} />}
@@ -196,6 +203,7 @@ function StatusBar({ data, phase, now, start, end }: { data: MeetupData; phase: 
         </div>
         {join}
       </div>
+      {phase === "live" && <NotHeldButton data={data} now={now} className="mt-3 text-sm underline decoration-current/40 underline-offset-4 opacity-80 hover:opacity-100" label="המנחה לא הגיע? לסמן שהמפגש לא התקיים" />}
       {!data.liveUrl && data.editable && <LinkForm code={data.code} />}
     </section>
   );
@@ -420,7 +428,7 @@ function Files({ data, ended }: { data: MeetupData; ended: boolean }) {
 }
 
 /** After the meetup: was I there, what wasn't clear, the recording if I missed it. */
-function WrapUp({ data, body }: { data: MeetupData; body: string }) {
+function WrapUp({ data, body, now }: { data: MeetupData; body: string; now: number }) {
   const [attended, setAttended] = useState<boolean | null>(data.attended);
   const [added, setAdded] = useState<number | null>(null);
   const [pending, start] = useTransition();
@@ -447,6 +455,7 @@ function WrapUp({ data, body }: { data: MeetupData; body: string }) {
         <button type="button" aria-pressed={attended === false} onClick={() => mark(false)} className="chip">
           פספסתי
         </button>
+        <NotHeldButton data={data} now={now} className="chip" label="המפגש לא התקיים" />
       </div>
       {attended === false && (
         <p className="mt-3 text-sm">
@@ -484,6 +493,77 @@ function WrapUp({ data, body }: { data: MeetupData; body: string }) {
           )}
         </div>
       )}
+      {error && <p className="mt-2 text-sm text-bad">{error}</p>}
+    </section>
+  );
+}
+
+/**
+ * "The meeting didn't take place": marks this one meeting as cancelled (the same change as cancelling it
+ * in the meeting editor), so it drops out of the numbering, the planner and the reminders.
+ * Undone from the page of that meeting.
+ */
+function NotHeldButton({ data, now, className, label }: { data: MeetupData; now: number; className: string; label: string }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const id = data.eventId;
+  if (!data.editable || !id || !data.source || !data.start) return null;
+  if (!canMarkNotHeld({ source: data.source, date: data.date, start_time: data.start, end_time: data.end, cancelled: data.cancelled }, data.today, now)) return null;
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        className={className}
+        onClick={() =>
+          start(async () => {
+            try {
+              await editMeeting(id, { cancelled: true });
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          })
+        }
+      >
+        {pending ? "מסמן…" : label}
+      </button>
+      {error && <span className="text-sm text-bad">{error}</span>}
+    </>
+  );
+}
+
+/** The page of a meeting that didn't take place (cancelled by the university, or marked by me). */
+function NotHeldBar({ data }: { data: MeetupData }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const id = data.eventId;
+  const undoable = data.editable && !!id && (UNIVERSITY_SOURCES as readonly string[]).includes(data.source ?? "");
+  return (
+    <section className="panel mt-5 rounded-2xl p-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <p className="min-w-0 flex-1">
+          המפגש הזה לא התקיים, ולכן לא נספר במספור המפגשים.
+          {data.nextDate ? ` המפגש הבא: ${shortDate(data.nextDate)}.` : ""}
+        </p>
+        {undoable && (
+          <button
+            type="button"
+            disabled={pending}
+            className="btn rounded-lg px-3"
+            onClick={() =>
+              start(async () => {
+                try {
+                  await editMeeting(id!, { cancelled: false });
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              })
+            }
+          >
+            {pending ? "מחזיר…" : "בעצם התקיים"}
+          </button>
+        )}
+      </div>
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
     </section>
   );

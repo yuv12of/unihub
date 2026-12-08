@@ -9,7 +9,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import type { MeetupFile, MeetupFileKind } from "@/lib/meetupFiles";
-import { examLines } from "@/lib/meetup";
+import { examLines, meetupCount } from "@/lib/meetup";
 import { israelNow } from "@/lib/privateFeed";
 import { semester, themeOf, todayInIsrael } from "@/lib/semester";
 
@@ -35,8 +35,8 @@ async function Meetup({ params }: Pick<PageProps<"/meetup/[code]/[date]">, "para
   const [links, events, note, prev, stuck, books, fileRows] = await Promise.all([
     sb ? sb.from("user_courses").select("live_url, recordings_url, group_label").match({ course_code: code, semester: semester.semester }).maybeSingle() : empty,
     sb
-      ? sb.from("user_events").select("date, start_time, end_time, title, cancelled").match({ course_code: code, kind: "tutorial" }).order("date")
-      : { data: [] as { date: string; start_time: string | null; end_time: string | null; title: string; cancelled: boolean }[] },
+      ? sb.from("user_events").select("id, date, start_time, end_time, title, cancelled, source").match({ course_code: code, kind: "tutorial" }).order("date")
+      : { data: [] as { id: string; date: string; start_time: string | null; end_time: string | null; title: string; cancelled: boolean; source: string }[] },
     sb ? sb.from("meetup_notes").select("body, attended, asked, files_done, updated_at").match({ course_code: code, date }).maybeSingle() : empty,
     sb ? sb.from("meetup_notes").select("date, body").eq("course_code", code).lt("date", date).order("date", { ascending: false }).limit(1).maybeSingle() : empty,
     sb ? sb.from("stuck_points").select("id, topic, created_at, stuck_questions(tried, where_stuck, book_href)").match({ course_code: code, resolved: false }).order("created_at") : empty,
@@ -63,10 +63,10 @@ async function Meetup({ params }: Pick<PageProps<"/meetup/[code]/[date]">, "para
     isLink: !!r.url,
     createdAt: r.created_at,
   }));
-  const all = (events.data ?? []).filter((e) => !e.cancelled);
-  const event = all.find((e) => e.date === date) ?? null;
-  const number = event ? all.filter((e) => e.date <= date).length : null;
-  const next = all.find((e) => e.date > date) ?? null;
+  const meetings = events.data ?? [];
+  // the meeting of this page, even when it was cancelled (or marked "didn't take place")
+  const event = meetings.find((e) => e.date === date && !e.cancelled) ?? meetings.find((e) => e.date === date) ?? null;
+  const { number, total, nextDate } = meetupCount(meetings, date);
   const plans = await getReadings(books);
   const week = weekFor(plans.weeks[code], date);
   const now = israelNow();
@@ -80,8 +80,11 @@ async function Meetup({ params }: Pick<PageProps<"/meetup/[code]/[date]">, "para
     start: event?.start_time ?? null,
     end: event?.end_time ?? null,
     number,
-    total: all.length || null,
-    nextDate: next?.date ?? null,
+    total,
+    nextDate,
+    eventId: event?.id ?? null,
+    cancelled: !!event?.cancelled,
+    source: event?.source ?? null,
     liveUrl: links.data?.live_url ?? null,
     recordingsUrl: links.data?.recordings_url ?? null,
     group: links.data?.group_label ?? null,
