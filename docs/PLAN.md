@@ -133,6 +133,7 @@ One university meeting (a timed event from Sheilta, Opal or a mail update; not G
 - RPCs event_edit_set / event_edit_clear do the row + the record in one step (setting it back to the calendar's version removes the record); a tutorial's meetup_notes and meetup_files follow a change of day. Up to 60 days from the calendar's date.
 - UI: week grid drag/resize (undo toast), day panel "שינוי מועד", pencil on the course's meetups tab and on Today's tutorial rows. getEvents attaches UserEvent.edit (the original).
 - Tests: src/lib/__tests__/eventEdit.test.ts; the SQL was run on a local Postgres (pglite) with re-sync scenarios; UI checked in the browser on a harness with invented data.
+- DIDN'T TAKE PLACE (8.12.2026, no migration): the meetup page offers "המפגש לא התקיים" once a university meeting has started (a quiet link in the status bar while live, a chip next to "הייתי במפגש?" after). It is editMeeting(id, { cancelled: true }), so it survives a sync like any edit. "מצב מפגש N מתוך M" comes from lib/meetup meetupCount, which skips cancelled meetings; the page of a cancelled meeting has no number, no wrap-up, and "בעצם התקיים" (editMeeting cancelled: false). Tests: meetupCount / canMarkNotHeld in src/lib/__tests__/meetup.test.ts, page states in tests/meetupNotHeld.test.ts.
 
 ## UNIT PRACTICE (6.12.2026, 0047 applied)
 

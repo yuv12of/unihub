@@ -2,6 +2,7 @@
  * Meetup mode: from 30 minutes before a tutorial until an hour after it.
  * Pure (client-safe): which meetup is "on" now, and what the live notes mean.
  */
+import { UNIVERSITY_SOURCES } from "@/lib/eventEdit";
 
 export const MEETUP_LEAD = 30;
 export const MEETUP_AFTER = 60;
@@ -37,7 +38,34 @@ export function currentMeetup<E extends MeetupEvent>(events: E[], date: string, 
   return on.find((x) => x.phase === "live") ?? on.find((x) => x.phase === "soon") ?? on[0] ?? null;
 }
 
-export const meetupHref = (code: string, date: string) => `/meetup/${code}/${date}`;
+/**
+ * "Meetup N of total": counts the course's meetings up to that day, leaving out cancelled ones
+ * (including ones I marked "didn't take place"). A cancelled meeting's own page has no number.
+ */
+export function meetupCount(events: { date: string; cancelled: boolean }[], date: string) {
+  const held = events.filter((e) => !e.cancelled).sort((a, b) => a.date.localeCompare(b.date));
+  const mine = held.some((e) => e.date === date);
+  return {
+    number: mine ? held.filter((e) => e.date <= date).length : null,
+    total: held.length || null,
+    nextDate: held.find((e) => e.date > date)?.date ?? null,
+  };
+}
+
+/**
+ * "The meeting didn't take place": offered on a university meeting once its start time has passed
+ * (the tutor didn't show up, or it was called off and the calendar never said so).
+ */
+export function canMarkNotHeld(
+  e: { source: string; date: string; start_time: string | null; end_time: string | null; cancelled: boolean },
+  today: string,
+  nowMin: number,
+) {
+  if (e.cancelled || !e.start_time || !e.end_time || !(UNIVERSITY_SOURCES as readonly string[]).includes(e.source)) return false;
+  return e.date < today || (e.date === today && nowMin >= toMin(e.start_time));
+}
+
+export const meetupHref =(code: string, date: string) => `/meetup/${code}/${date}`;
 
 /** Markers you can type at the start of a note line (or insert from the toolbar). */
 export const MARK_Q = "❓";

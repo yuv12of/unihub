@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentMeetup, examLines, meetupPhase, questionLines, stamp } from "@/lib/meetup";
+import { canMarkNotHeld, currentMeetup, examLines, meetupCount, meetupPhase, questionLines, stamp } from "@/lib/meetup";
 import { remindersFor } from "@/lib/reminders";
 import { guessCourse, meetupsMissingFiles, pickMeetup } from "@/lib/meetupFiles";
 
@@ -103,4 +103,31 @@ test("shared files: course from the file name, then the latest meetup that start
   assert.equal(pickMeetup(list, "2026-11-08", 17 * 60 + 50, add)?.date, "2026-11-08");
   assert.equal(pickMeetup(list, "2026-11-08", 22 * 60, add, "20474")?.date, "2026-11-06");
   assert.equal(pickMeetup(list, "2026-11-20", 12 * 60, add), null);
+});
+
+test("meetup number counts only meetings that took place (or will), up to that day", () => {
+  const list = [
+    { date: "2026-11-03", cancelled: false },
+    { date: "2026-11-10", cancelled: true },
+    { date: "2026-11-24", cancelled: false },
+    { date: "2026-11-30", cancelled: false },
+    { date: "2026-12-08", cancelled: false },
+    { date: "2026-12-22", cancelled: false },
+  ];
+  assert.deepEqual(meetupCount(list, "2026-12-08"), { number: 4, total: 5, nextDate: "2026-12-22" });
+  // the page of a meeting that didn't take place has no number, but still points to the next one
+  assert.deepEqual(meetupCount(list, "2026-11-10"), { number: null, total: 5, nextDate: "2026-11-24" });
+  assert.deepEqual(meetupCount([], "2026-11-10"), { number: null, total: null, nextDate: null });
+});
+
+test("'didn't take place' is offered once a university meeting has started, not before", () => {
+  const e = { source: "sheilta", start_time: "18:00", end_time: "21:00", cancelled: false, date: "2026-12-08" };
+  assert.equal(canMarkNotHeld(e, "2026-12-08", m(17, 59)), false);
+  assert.equal(canMarkNotHeld(e, "2026-12-08", m(18, 0)), true);
+  assert.equal(canMarkNotHeld(e, "2026-12-09", m(9, 0)), true);
+  assert.equal(canMarkNotHeld(e, "2026-12-07", m(20, 0)), false);
+  assert.equal(canMarkNotHeld({ ...e, source: "mail" }, "2026-12-09", 0), true);
+  assert.equal(canMarkNotHeld({ ...e, source: "google" }, "2026-12-09", 0), false);
+  assert.equal(canMarkNotHeld({ ...e, cancelled: true }, "2026-12-09", 0), false);
+  assert.equal(canMarkNotHeld({ ...e, start_time: null }, "2026-12-09", 0), false);
 });
