@@ -6,10 +6,10 @@
  */
 import { action, must, type ActionCtx, type Failed } from "@/app/guard";
 import { attachChecked } from "@/lib/checkedAttach";
-import { NOTE_KINDS, OU_ASSIGNMENTS_FALLBACK, mistakeLog, stuckTopic, type CheckedNote, type CheckedState, type CheckedStatus, type MistakeLine, type NoteKind } from "@/lib/checked";
+import { NOTE_KINDS, OU_ASSIGNMENTS_FALLBACK, mistakeLog, type CheckedNote, type CheckedState, type CheckedStatus, type MistakeLine, type NoteKind } from "@/lib/checked";
 import { BUCKET } from "@/lib/sheetLink";
 import { hintLog } from "@/lib/studyTools";
-import { semester, typeLabel } from "@/lib/semester";
+import { semester } from "@/lib/semester";
 import { adminClient } from "@/lib/supabase/admin";
 
 const CODE = /^\d{5}$/;
@@ -18,7 +18,6 @@ const UUID = /^[0-9a-f-]{36}$/;
 const missing = (msg: string) => /does not exist|schema cache|column/i.test(msg);
 const HOUR = 3600;
 type Sb = ActionCtx["supabase"];
-const label = (n: string) => `${typeLabel.file} ${n}`;
 
 async function state(supabase: Sb, userId: string, isAdmin: boolean, code: string, n: string): Promise<CheckedState> {
   const { data: uc } = await supabase.from("user_courses").select("assignments_url").match({ user_id: userId, course_code: code, semester: semester.semester }).maybeSingle();
@@ -105,18 +104,10 @@ export async function retryChecked(code: string, n: string): Promise<CheckedStat
 export async function setCheckedUnderstood(id: string, understood: boolean): Promise<boolean | Failed> {
   return action("setCheckedUnderstood", async ({ supabase, userId }) => {
     if (!UUID.test(id)) throw new Error("הערה לא תקינה");
-    const { data: note } = await supabase
-      .from("checked_notes")
-      .select("id, part, kind, takeaway, tutor_note, checked:checked_assignments(course_code, n)")
-      .match({ id, user_id: userId })
-      .maybeSingle();
+    const { data: note } = await supabase.from("checked_notes").select("id, stuck_point_id").match({ id, user_id: userId }).maybeSingle();
     if (!note) throw new Error("ההערה לא נמצאה");
     must(await supabase.from("checked_notes").update({ understood: !!understood }).match({ id, user_id: userId }));
-    if (note.kind === "mistake" || note.kind === "missing") {
-      const a = note.checked as unknown as { course_code: string; n: string };
-      const topic = stuckTopic(label(a.n), note.part as string | null, ((note.takeaway as string | null) ?? (note.tutor_note as string)));
-      await supabase.from("stuck_points").update({ resolved: !!understood }).match({ user_id: userId, course_code: a.course_code, topic });
-    }
+    if (note.stuck_point_id) await supabase.from("stuck_points").update({ resolved: !!understood }).match({ id: note.stuck_point_id, user_id: userId });
     return !!understood;
   });
 }

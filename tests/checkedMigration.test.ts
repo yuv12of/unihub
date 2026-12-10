@@ -25,4 +25,23 @@ describe("0049_checked_assignments.sql", () => {
     expect(fn).toContain("on conflict (user_id, course_code, semester, n)");
     expect(sql).toMatch(/grant execute on function public\.checked_open\([^)]*\) to anon, authenticated/);
   });
+  it("a note remembers the stuck point it opened, so 'הבנתי' resolves it by id", () => {
+    expect(sql).toMatch(/stuck_point_id uuid references public\.stuck_points \(id\) on delete set null/);
+  });
+});
+
+describe("step 9 of the 05:25 task matches what the site expects", () => {
+  const doc = readFileSync(new URL("../docs/scheduled-tasks.md", import.meta.url), "utf8");
+  const step = doc.slice(doc.indexOf("STEP 9: CHECKED ASSIGNMENT NOTES"));
+  it("links each stuck point to its note", () => {
+    expect(step).toContain("stuck_point_id");
+    expect(step).toMatch(/returning id/);
+  });
+  it("a re-read resolves the old stuck points and keeps 'הבנתי' by part", () => {
+    expect(step).toMatch(/update stuck_points set resolved = true[\s\S]*stuck_point_id/);
+    expect(step).toContain("understood");
+  });
+  it("a file not read within 7 days fails with a way to try again", () => {
+    expect(step).toMatch(/status = 'pending' and a\.file_at <= now\(\) - interval '7 days'/);
+  });
 });

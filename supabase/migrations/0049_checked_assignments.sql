@@ -50,6 +50,8 @@ create table if not exists public.checked_notes (
   kind text not null check (kind in ('mistake', 'missing', 'presentation', 'praise')),
   takeaway text check (takeaway is null or length(takeaway) <= 400),
   understood boolean not null default false,
+  -- the stuck point this mistake opened (the task writes it), so "הבנתי" resolves exactly that one
+  stuck_point_id uuid references public.stuck_points (id) on delete set null,
   created_at timestamptz not null default now()
 );
 create index if not exists checked_notes_by_checked on public.checked_notes (checked_id, position);

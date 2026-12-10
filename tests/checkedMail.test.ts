@@ -31,6 +31,11 @@ describe("the grading mail opens a checked assignment", () => {
     const r = runMailRules(grading(reversed), [], today, courses);
     expect(r.checked).toEqual({ course_code: "20474", n: "01", grade: 100, label: "ממ״ן 01", short: "אינפי" });
   });
+  it("doesn't take a number from the next line as the assignment number", () => {
+    const r = runMailRules(grading(`01   לידיעתך הסתיימה בדיקת מטלה\n12 (20474) שהגשת בקורס\n90    ציונך במטלה`), [], today, courses);
+    expect(r.checked?.n).toBe("01");
+    expect(r.checked?.grade).toBe(90);
+  });
   it("still reads the older wording 'ציון: 85'", () => {
     const r = runMailRules(grading(`בדיקת מטלה 03 בקורס 20474 הסתיימה. ציון: 85`), [], today, courses);
     expect(r.checked?.grade).toBe(85);

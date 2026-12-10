@@ -496,7 +496,12 @@ Goal: the tutor already graded this assignment. Write down what the tutor wrote,
 student can learn from it before the exam. The tutor's words are copied as written; your own words go only in
 "takeaway". The assignment is graded, so the takeaway may say what the right idea was.
 
-1. Find files waiting to be read:
+1. First, a file that waited more than 7 days can't be downloaded any more (its link expired): mark it failed,
+   so the site offers "לנסות שוב הלילה" with a fresh link.
+   update checked_assignments a set status = 'failed', done_at = now(),
+          error = 'הקישור לקובץ פג. ללחוץ "לנסות שוב הלילה".'
+   where a.user_id = 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd' and a.status = 'pending' and a.file_at <= now() - interval '7 days';
+   Then find files waiting to be read:
    select a.id, a.course_code, a.n, a.grade, a.file_name, a.file_url, a.sheet_url
    from checked_assignments a
    where a.user_id = 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd' and a.status = 'pending'
@@ -528,21 +533,27 @@ student can learn from it before the exam. The tutor's words are copied as writt
      the theorem and its conditions, the step to check). Null for presentation/praise unless useful.
    A clean assignment with no remarks gets no rows.
 
-4. Write the result in one go (replaces an earlier reading of the same assignment):
+4. Write the result in one go. When the assignment was read before, first close what the old reading opened and
+   remember which parts I already ticked "הבנתי":
+   select part, bool_or(understood) as understood from checked_notes where checked_id = '<id>' group by part;
+   update stuck_points set resolved = true
+   where id in (select stuck_point_id from checked_notes where checked_id = '<id>' and stuck_point_id is not null);
    delete from checked_notes where checked_id = '<id>';
-   insert into checked_notes (checked_id, user_id, position, part, page, points_lost, tutor_note, my_line, kind, takeaway)
-   values ('<id>', 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd', <0, 1, 2…>, <'<part>' or null>, <page or null>,
-           <points or null>, '<tutor_note>', <'<my_line>' or null>, '<kind>', <'<takeaway>' or null>);
+   Then for each remark, in order (position 0, 1, 2…):
+   - kind mistake/missing: first open its stuck point and keep its id (step 5 has the topic):
+       insert into stuck_points (user_id, course_code, topic, resolved)
+       values ('ffc91068-ed7d-45bf-8f81-73f67d0f6cfd', '<code>', '<topic>', <understood of that part, else false>)
+       returning id;
+   - then the note, with that id (null for presentation/praise):
+       insert into checked_notes (checked_id, user_id, position, part, page, points_lost, tutor_note, my_line, kind, takeaway, understood, stuck_point_id)
+       values ('<id>', 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd', <position>, <'<part>' or null>, <page or null>,
+               <points or null>, '<tutor_note>', <'<my_line>' or null>, '<kind>', <'<takeaway>' or null>,
+               <understood of that part, else false>, <'<stuck point id>' or null>);
    update checked_assignments set status = 'done', done_at = now(), error = null where id = '<id>';
    Escape single quotes by doubling them.
 
-5. For each mistake/missing row, add a stuck point (the site resolves it when "הבנתי" is ticked, so the topic
-   must be exactly this): 'ממ״ן <n> ש׳<part>: <takeaway, or tutor_note when no takeaway, cut to 120 characters>'
-   ('ממ״ן <n>: …' when part is null).
-   insert into stuck_points (user_id, course_code, topic)
-   select 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd', '<code>', '<topic>'
-   where not exists (select 1 from stuck_points where user_id = 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd'
-                     and course_code = '<code>' and topic = '<topic>' and not resolved);
+5. The stuck point's topic: 'ממ״ן <n> ש׳<part>: <takeaway, or tutor_note when no takeaway>' ('ממ״ן <n>: …'
+   when part is null), shortened to about 120 characters. The site finds it by stuck_point_id, never by text.
 
 6. One notification so the phone shows it:
    insert into notifications (user_id, kind, title, body, url)

@@ -176,6 +176,14 @@ describe("the bookmark", () => {
     expect(branch.indexOf("window.open(")).toBeGreaterThan(-1);
     expect(branch.indexOf("window.open(")).toBeLessThan(branch.indexOf("fetch("));
   });
+  it("asks before handing over a lone PDF (it may be the question sheet, not the checked file)", () => {
+    const branch = js.slice(js.indexOf(OU_ASSIGNMENT_HOST));
+    expect(branch).toContain("confirm(");
+    expect(branch.indexOf("confirm(")).toBeLessThan(branch.indexOf("window.open("));
+  });
+  it("says so when the Unihub window is blocked", () => {
+    expect(js).toContain("if(!w){alert(");
+  });
   it("only talks to the Unihub origin", () => {
     expect(js).toContain("e.origin!=='https://unihub.example'");
     expect(js).toContain("postMessage(");

@@ -251,7 +251,7 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
   if (/סיום בדיקת מטלה|בדיקת המטלה הסתיימה/.test(subject)) {
     // The letter says "ציונך במטלה 100"; its text can also come out in visual order ("100 ציונך במטלה",
     // "01 … בדיקת מטלה"), so both orders are read.
-    const fwd = pdfText.match(/(מטלה|ממ["״']?[נןח])\s*(?:מס['׳]?\s*)?(\d{1,2})(?!\d)/);
+    const fwd = pdfText.match(/(מטלה|ממ["״']?[נןח])[ \t]*(?:מס['׳]?[ \t]*)?(\d{1,2})(?!\d)/);
     const back = fwd ? null : pdfText.match(/(?<!\d)(\d{1,2})\s+[^\d\n]{0,40}בדיקת (מטלה|ממ["״']?[נןח])/);
     const nm = fwd ? { word: fwd[1], num: fwd[2] } : back ? { word: back[2], num: back[1] } : null;
     const grade = (pdfText.match(/ציו[נן]ך?[^\d\n]{0,12}(\d{1,3})(?!\d)/) ?? pdfText.match(/(?<!\d)(\d{1,3})\s+ציו[נן]ך?/))?.[1];
