@@ -3,6 +3,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonClient, bearer, loadPrivate } from "@/lib/privateFeed";
 import { runMailRules } from "@/lib/mailRules";
 import { sendPush } from "@/lib/push";
+import { pushFor } from "@/lib/checked";
 import { semester, todayInIsrael } from "@/lib/semester";
 import { parseExamDates } from "@/lib/examMail";
 
@@ -68,6 +69,21 @@ export async function POST(req: Request) {
       priv.feed.subscriptions,
       fresh.map((u) => ({ key: `u|${u.id}`, title: u.title, body: "עדכון מהדואר של האוניברסיטה", url: "/" })),
     );
+
+  // A checked ממ"ן: open its row (owner only, once) and ask for the tutor's checked file.
+  if (rules.checked) {
+    const c = rules.checked;
+    const { data: opened, error: openErr } = await sb.rpc("checked_open", {
+      p_token: token,
+      p_semester: semester.semester,
+      p_course: c.course_code,
+      p_n: c.n,
+      p_grade: c.grade,
+      p_gmail_id: m.id,
+    });
+    // a failure here must not stop the rest (the grade update already went through)
+    if (!openErr && opened === true && priv) await sendPush(token, priv.feed.subscriptions, [pushFor({ ...c, code: c.course_code })]);
+  }
 
   // Exam dates (Sheilta notices, invitations, staff posts) → candidates the user accepts on Today.
   let exams = 0;
