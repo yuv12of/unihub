@@ -8,8 +8,10 @@ import {
   parseHandoff,
   pushFor,
   stuckTopic,
+  guessChecked,
 } from "@/lib/checked";
 import type { HintLogLine } from "@/lib/studyTools";
+import { bookmarklet } from "@/lib/sheilta";
 
 describe("nextStatus", () => {
   it("opens a waiting row on the grading mail", () => {
@@ -83,6 +85,7 @@ describe("parseHandoff", () => {
     expect(h!.code).toBe("20474");
     expect(h!.n).toBe("01");
     expect(h!.name).toBe("checked.pdf");
+    expect(h!.title).toBe("");
   });
   it("ignores other sites", () => {
     expect(parseHandoff("https://evil.example", ok)).toBeNull();
@@ -93,6 +96,10 @@ describe("parseHandoff", () => {
   it("ignores bad course codes and numbers", () => {
     expect(parseHandoff(origin, { ...ok, code: "2047" })).toBeNull();
     expect(parseHandoff(origin, { ...ok, n: "x1" })).toBeNull();
+  });
+  it("takes a file without course and number (the page then asks which assignment)", () => {
+    const h = parseHandoff(origin, { type: "unihub-checked", name: "x.pdf", bytes: pdf, title: "ממ\"ן 11 - חשבון אינפיניטסימלי 1" });
+    expect(h).toMatchObject({ code: null, n: null, title: "ממ\"ן 11 - חשבון אינפיניטסימלי 1" });
   });
   it("ignores other messages", () => {
     expect(parseHandoff(origin, { ...ok, type: "other" })).toBeNull();
@@ -132,5 +139,46 @@ describe("mistakeLog", () => {
     const log = mistakeLog([hint("01", "2א")], [note("01", "2א", "mistake")]);
     expect(log).toHaveLength(1);
     expect(log[0].source).toBe("tutor");
+  });
+});
+
+describe("guessChecked: which assignment the Opal page is about", () => {
+  // the semester's file assignments, in order per course
+  const files = [
+    { code: "20474", n: "01" },
+    { code: "20474", n: "03" },
+    { code: "20109", n: "01" },
+  ];
+  it("ממ״ן 12 on a page naming the course is that course's second file assignment", () => {
+    expect(guessChecked('ממ"ן 12 - חשבון אינפיניטסימלי 1 (20474)', files)).toEqual({ code: "20474", n: "03" });
+  });
+  it("falls back to the only waiting assignment", () => {
+    expect(guessChecked("מטלה", files, [{ course_code: "20109", n: "01" }])).toEqual({ code: "20109", n: "01" });
+  });
+  it("no guess when it can't tell", () => {
+    expect(guessChecked("מטלה", files)).toBeNull();
+    expect(guessChecked("מטלה", files, [{ course_code: "20109", n: "01" }, { course_code: "20474", n: "01" }])).toBeNull();
+  });
+});
+
+describe("the bookmark", () => {
+  const js = decodeURIComponent(bookmarklet("https://unihub.example").slice("javascript:".length));
+  it("still syncs Sheilta", () => {
+    expect(js).toContain("coursesApi/get");
+  });
+  it("on the assignment system hands the checked file to Unihub's receive page", () => {
+    expect(js).toContain(OU_ASSIGNMENT_HOST);
+    expect(js).toContain("unihub-checked");
+    expect(js).toContain("https://unihub.example/checked/receive");
+  });
+  it("opens the Unihub window before downloading (a later window.open is blocked on phones)", () => {
+    const branch = js.slice(js.indexOf(OU_ASSIGNMENT_HOST));
+    expect(branch.indexOf("window.open(")).toBeGreaterThan(-1);
+    expect(branch.indexOf("window.open(")).toBeLessThan(branch.indexOf("fetch("));
+  });
+  it("only talks to the Unihub origin", () => {
+    expect(js).toContain("e.origin!=='https://unihub.example'");
+    expect(js).toContain("postMessage(");
+    expect(js).toMatch(/postMessage\([^)]*'https:\/\/unihub\.example'/);
   });
 });

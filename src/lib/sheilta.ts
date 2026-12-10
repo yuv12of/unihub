@@ -9,6 +9,7 @@
  * Status codes seen (calculatedStatusCode): 1 הצלחה, 2 בלימוד, 4 הרשמה מחדש (an earlier attempt,
  * superseded by a later registration), 13 אי עמידה בדרישות.
  */
+import { OU_ASSIGNMENT_HOST } from "@/lib/checked";
 import { COURSE, isSemester, nameOf, semIndex, semLabel, type DegreePlan, type PlanItem } from "@/lib/degree";
 
 export type SyncStatus = "passed" | "studying" | "failed" | "retaken" | "registered" | "other";
@@ -195,9 +196,14 @@ export function registrationDiff(plan: DegreePlan, snapshot: SheiltaSnapshot | n
 
 /**
  * The bookmarklet: on Sheilta it reads the courses endpoint and opens Unihub's sync page with the rows
- * in the hash (never sent to a server by the browser); anywhere else it opens Sheilta's courses page.
+ * in the hash (never sent to a server by the browser); on the assignment system it hands the checked PDF
+ * of the open assignment to /checked/receive (lib/checked); anywhere else it opens Sheilta's courses page.
  */
 export function bookmarklet(origin: string) {
-  const js = `(async()=>{if(location.host!=='sheilta.apps.openu.ac.il'){location.href='https://sheilta.apps.openu.ac.il/Main/Courses';return}try{const r=await fetch('/Main/api/coursesApi/get',{credentials:'include'});if(!r.ok)throw 0;const j=await r.json();const d=j.map(c=>{const s=(c.innerStudentCourse&&c.innerStudentCourse.studyStatus)||{};return[c.courseId,c.courseName,c.semester,s.calculatedStatusCode||c.statusCodeDisp||'',s.calculatedStatusName||c.statusDesc||'',c.finalGrade||'',c.examGrade||'',c.points||'']});location.href='${origin}/degree/sync#d='+encodeURIComponent(JSON.stringify(d))}catch(e){alert('לא הצלחתי לקרוא מהשאילתא. להתחבר לשאילתא ולנסות שוב.')}})()`;
+  // On the assignment system (Opal): pick the checked PDF on the open page, open Unihub's receive page
+  // FIRST (phones block a window opened after a download), then hand the file over once it says ready.
+  const fail = "לא הצלחתי לקרוא את המטלה הבדוקה. להתחבר למערכת המטלות, לפתוח את המטלה ולנסות שוב.";
+  const checked = `if(location.host==='${OU_ASSIGNMENT_HOST}'){var L=[].slice.call(document.querySelectorAll('a[href]')).filter(function(x){return /pluginfile\\.php/.test(x.href)&&/\\.pdf$/i.test(decodeURIComponent(x.href.split('?')[0]))});if(!L.length){alert('${fail}');return}var a=L[0];if(L.length>1){var k=prompt('איזה קובץ הוא המטלה הבדוקה?\\n'+L.map(function(x,i){return(i+1)+'. '+(x.textContent.trim()||decodeURIComponent(x.href.split('?')[0].split('/').pop()))}).join('\\n'),'1');if(k===null)return;a=L[Number(k)-1];if(!a){alert('${fail}');return}}var w=window.open('${origin}/checked/receive','unihub_checked');var R=fetch(a.href,{credentials:'include'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()});var nm=decodeURIComponent(a.href.split('?')[0].split('/').pop());var tt=document.title+' '+((document.querySelector('h1,h2')||{}).textContent||'');window.addEventListener('message',function f(e){if(e.origin!=='${origin}'||!e.data||e.data.type!=='unihub-ready')return;window.removeEventListener('message',f);R.then(function(b){w.postMessage({type:'unihub-checked',name:nm,title:tt,bytes:b},'${origin}',[b])},function(){alert('${fail}')})});return}`;
+  const js = `(async()=>{${checked}if(location.host!=='sheilta.apps.openu.ac.il'){location.href='https://sheilta.apps.openu.ac.il/Main/Courses';return}try{const r=await fetch('/Main/api/coursesApi/get',{credentials:'include'});if(!r.ok)throw 0;const j=await r.json();const d=j.map(c=>{const s=(c.innerStudentCourse&&c.innerStudentCourse.studyStatus)||{};return[c.courseId,c.courseName,c.semester,s.calculatedStatusCode||c.statusCodeDisp||'',s.calculatedStatusName||c.statusDesc||'',c.finalGrade||'',c.examGrade||'',c.points||'']});location.href='${origin}/degree/sync#d='+encodeURIComponent(JSON.stringify(d))}catch(e){alert('לא הצלחתי לקרוא מהשאילתא. להתחבר לשאילתא ולנסות שוב.')}})()`;
   return "javascript:" + encodeURIComponent(js).replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/%2F/g, "/");
 }
