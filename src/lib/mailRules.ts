@@ -256,7 +256,7 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
     const nm = fwd ? { word: fwd[1], num: fwd[2] } : back ? { word: back[2], num: back[1] } : null;
     const grade = (pdfText.match(/ציו[נן]ך?[^\d\n]{0,12}(\d{1,3})(?!\d)/) ?? pdfText.match(/(?<!\d)(\d{1,3})\s+ציו[נן]ך?/))?.[1];
     const a = code && nm ? assignmentOf(courses, code, nm.num, nm.word) : null;
-    if (a && grade && Number(grade) <= 100) {
+    if (a && code && grade && Number(grade) <= 100) {
       const label = `${typeLabel[a.type]} ${a.n} ב${themeOf(courses, code).short}`;
       result.updates.push({
         kind: "grade",

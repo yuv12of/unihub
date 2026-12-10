@@ -222,3 +222,10 @@ export const requestReview = w(U.requestReview);
 export const resolveReviewComment = w(U.resolveReviewComment);
 export const attachPracticeSolution = w(U.attachPracticeSolution);
 export const attachUnitSolution = w(U.attachUnitSolution);
+
+import * as Checked from "@/app/checkedActions";
+export const getChecked = w(Checked.getChecked);
+export const attachCheckedFile = w(Checked.attachCheckedFile);
+export const retryChecked = w(Checked.retryChecked);
+export const setCheckedUnderstood = w(Checked.setCheckedUnderstood);
+export const getMistakeLog = w(Checked.getMistakeLog);

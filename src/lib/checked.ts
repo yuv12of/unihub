@@ -121,3 +121,42 @@ export function mistakeLog(
     .map((h) => ({ n: h.n, part: h.part, topic: h.topic ?? "", source: "hint" as const, at: h.at }));
   return [...tutor, ...fromHints];
 }
+
+// ---------- attaching the checked file ----------
+
+/** Null when the uploaded path is mine, of this course and semester, and a PDF; else the Hebrew error. */
+export function checkFilePath(userId: string, code: string, path: string): string | null {
+  if (!path.startsWith(`${userId}/${code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) return "נתיב לא תקין";
+  if (!/\.pdf$/i.test(path)) return "מעלים את המטלה הבדוקה כקובץ PDF";
+  return null;
+}
+
+/**
+ * What attaching a checked file writes to its row (the grade is never touched: it comes from the
+ * mail), and which earlier file to remove from storage.
+ */
+export function planAttach(
+  prev: { status: CheckedStatus; file_path: string | null } | null,
+  file: { path: string; name: string },
+  fileUrl: string,
+  sheetUrl: string | null,
+  nowIso: string,
+): {
+  row: { status: CheckedStatus; file_path: string; file_name: string; file_url: string; sheet_url: string | null; file_at: string; error: null; done_at: null };
+  remove: string | null;
+} {
+  const raw = String(file.name ?? "").trim().slice(0, 200);
+  return {
+    row: {
+      status: nextStatus(prev?.status ?? null, "file"),
+      file_path: file.path,
+      file_name: raw || "מטלה בדוקה.pdf",
+      file_url: fileUrl,
+      sheet_url: sheetUrl,
+      file_at: nowIso,
+      error: null,
+      done_at: null,
+    },
+    remove: prev?.file_path && prev.file_path !== file.path ? prev.file_path : null,
+  };
+}
