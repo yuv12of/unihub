@@ -46,6 +46,7 @@ import { ExamCandidates } from "@/components/ExamCandidates";
 import { DegreeTodayCard } from "@/components/DegreeTodayCard";
 import { DayCheckCard } from "@/components/DayCheckCard";
 import { MeetupFilesCard } from "@/components/MeetupFilesCard";
+import { CheckedTodayCard } from "@/components/CheckedTodayCard";
 import { MeetupBanner } from "@/components/MeetupBanner";
 import { SessionMoveButton } from "@/components/SessionMoveButton";
 import { currentMeetup } from "@/lib/meetup";
@@ -572,6 +573,11 @@ async function Today() {
         )}
 
         {mods.study && <PracticeMarksCard />}
+        {mods.study && (
+          <Suspense fallback={null}>
+            <CheckedTodayCard />
+          </Suspense>
+        )}
         {mods.study && <ExamCandidates />}
         {show("degree") && (
           <Suspense fallback={null}>

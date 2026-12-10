@@ -115,6 +115,11 @@ describe("mistakeLog", () => {
     expect(log.map((l) => l.source)).toEqual(["tutor", "hint"]);
     expect(log[0].topic).toBe("לבדוק תנאים");
   });
+  it("hint lines keep how many hints I opened; tutor lines have none", () => {
+    const log = mistakeLog([hint("02", "1")], [note("01", "3", "mistake")]);
+    expect(log[0].hints).toBeNull();
+    expect(log[1].hints).toEqual({ opened: 2, levels: 3 });
+  });
   it("keeps only mistakes and missing parts", () => {
     const log = mistakeLog([], [note("01", "1", "praise"), note("01", "2", "presentation"), note("01", "3", "missing")]);
     expect(log.map((l) => l.part)).toEqual(["3"]);

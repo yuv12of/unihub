@@ -149,3 +149,10 @@ LATEST UPLOAD WINS (7.12.2026, 0048 applied): one waiting practice review per qu
 practice_reviews_one_pending). lib/practiceAttach: a waiting review takes a new file only from a request at least as new
 (isNewerRequest, update guarded by requested_at); an insert that hits the index updates the waiting review instead; a file
 that ends up used by no question is deleted. Re-sharing before the 05:25 run replaces the file.
+
+## CHECKED ASSIGNMENTS (10.12.2026, 0049 not yet applied)
+The tutor's checked ממ"ן, per question. Spec docs/superpowers/specs/2026-12-09-checked-assignments-design.md, plan docs/superpowers/plans/2026-12-09-checked-assignments.md.
+- Trigger: the grading mail (lib/mailRules §3; FIXED 10.12: the letter says "ציונך במטלה", the old pattern wanted "ציון", so grades were never recorded) → `checked_open` RPC (owner only, once) → push "ממ״ן 01 באינפי נבדק (100)" to `?tool=checked`.
+- File in: bookmark on Opal's assignment system (OU_ASSIGNMENT_HOST in lib/checked, provisional until checked with the owner signed in) → /checked/receive; Shortcut "Unihub ממ״ן בדוק" (/api/share/checked, Settings → Google tab); or upload in the הערות tab. All end in lib/checkedAttach.
+- Reading: 05:25 task step 9 (docs/scheduled-tasks.md) → checked_notes (tutor's words as written + Claude's takeaway apart), stuck points, notification.
+- Site: הערות tab (components/CheckedNotes), "הערות הבודק" on the course board's done row, Today card after 2 days without the file, exam list in the רמזים tab merges tutor mistakes (getMistakeLog).

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { assignmentUploadUrl, getHintLog, getHints, getProofReview, requestProofReview, retryHints, revealHint, setReviewCommentResolved } from "@/app/act";
+import { assignmentUploadUrl, getMistakeLog, getHints, getProofReview, requestProofReview, retryHints, revealHint, setReviewCommentResolved } from "@/app/act";
 import { ASSIGNMENT_FILE_MAX } from "@/lib/assignmentFiles";
 import type { Hints as HintsData, ProofReviewState } from "@/app/studyToolActions";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
-import { HINT_NAMES, TAG_LABEL, byPart, comparePart, partTitle, reviewLine, splitPart, type HintLogLine, type HintPart } from "@/lib/studyTools";
+import { HINT_NAMES, TAG_LABEL, byPart, comparePart, partTitle, reviewLine, splitPart, type HintPart } from "@/lib/studyTools";
+import type { MistakeLine } from "@/lib/checked";
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -19,7 +20,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "משהו הש
  */
 export function Hints({ code, n, label }: { code: string; n: string; label: string }) {
   const [data, setData] = useState<HintsData | null>(null);
-  const [log, setLog] = useState<HintLogLine[]>([]);
+  const [log, setLog] = useState<MistakeLine[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -29,7 +30,7 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
       (d) => live && setData(d),
       (e) => live && setErr(message(e)),
     );
-    getHintLog(code).then(
+    getMistakeLog(code).then(
       (l) => live && setLog(l),
       () => {},
     );
@@ -44,7 +45,7 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
     try {
       const next = await revealHint(code, n, part);
       setData((d) => d && { ...d, parts: d.parts.map((p) => (p.part === part ? next : p)) });
-      setLog(await getHintLog(code).catch(() => log));
+      setLog(await getMistakeLog(code).catch(() => log));
     } catch (e) {
       setErr(message(e));
     } finally {
@@ -123,17 +124,20 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
           <h3 id="hint-log-h" className="font-medium">
             לחזור על זה לפני הבחינה
           </h3>
-          <p className="text-sm text-ink-soft">הסעיפים בקורס שבהם נעזרתי ברמז, אלה שנדרשו הכי הרבה רמזים קודם.</p>
+          <p className="text-sm text-ink-soft">קודם הסעיפים שבהם הבודק מצא טעות, ואחריהם הסעיפים שבהם נעזרתי ברמז (אלה שנדרשו הכי הרבה רמזים קודם).</p>
           <ul className="divide-y divide-rule text-sm">
             {log.map((l) => (
-              <li key={`${l.n}:${l.part}`} className="flex items-baseline gap-2 py-2">
+              <li key={`${l.source}:${l.n}:${l.part ?? ""}:${l.topic}`} className="flex items-baseline gap-2 py-2">
                 <span className="min-w-0 flex-1">
-                  מטלה {l.n}, {partTitle(l.part)}
-                  {l.topic && <span className="block text-ink-soft">{l.topic}</span>}
+                  מטלה {l.n}
+                  {l.part ? `, ${partTitle(l.part)}` : ""}
+                  {l.topic && (
+                    <span className="block text-ink-soft">
+                      <MathText text={l.topic} />
+                    </span>
+                  )}
                 </span>
-                <span className="shrink-0 text-xs tabular-nums text-ink-soft">
-                  {l.opened} מתוך {l.levels} רמזים
-                </span>
+                <span className="shrink-0 text-xs tabular-nums text-ink-soft">{l.hints ? `${l.hints.opened} מתוך ${l.hints.levels} רמזים` : "הערת הבודק"}</span>
               </li>
             ))}
           </ul>

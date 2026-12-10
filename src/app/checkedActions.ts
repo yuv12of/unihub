@@ -6,7 +6,7 @@
  */
 import { action, must, type ActionCtx, type Failed } from "@/app/guard";
 import { attachChecked } from "@/lib/checkedAttach";
-import { NOTE_KINDS, mistakeLog, stuckTopic, type CheckedNote, type CheckedState, type CheckedStatus, type MistakeLine, type NoteKind } from "@/lib/checked";
+import { NOTE_KINDS, OU_ASSIGNMENTS_FALLBACK, mistakeLog, stuckTopic, type CheckedNote, type CheckedState, type CheckedStatus, type MistakeLine, type NoteKind } from "@/lib/checked";
 import { BUCKET } from "@/lib/sheetLink";
 import { hintLog } from "@/lib/studyTools";
 import { semester, typeLabel } from "@/lib/semester";
@@ -21,7 +21,10 @@ type Sb = ActionCtx["supabase"];
 const label = (n: string) => `${typeLabel.file} ${n}`;
 
 async function state(supabase: Sb, userId: string, isAdmin: boolean, code: string, n: string): Promise<CheckedState> {
-  const empty: CheckedState = { available: isAdmin, status: null, grade: null, fileName: null, viewUrl: null, error: null, waitingSince: null, notes: [] };
+  const { data: uc } = await supabase.from("user_courses").select("assignments_url").match({ user_id: userId, course_code: code, semester: semester.semester }).maybeSingle();
+  const link = (uc?.assignments_url as string | null) ?? "";
+  const ouUrl = /^https:\/\/[\w.-]*openu\.ac\.il\//.test(link) ? link : OU_ASSIGNMENTS_FALLBACK;
+  const empty: CheckedState = { available: isAdmin, status: null, grade: null, fileName: null, viewUrl: null, error: null, waitingSince: null, ouUrl, notes: [] };
   const { data: row, error } = await supabase
     .from("checked_assignments")
     .select("id, status, grade, file_path, file_name, error, created_at")
@@ -64,6 +67,7 @@ async function state(supabase: Sb, userId: string, isAdmin: boolean, code: strin
     viewUrl,
     error: row.error as string | null,
     waitingSince: status === "waiting_file" ? (row.created_at as string) : null,
+    ouUrl,
     notes,
   };
 }

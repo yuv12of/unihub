@@ -38,14 +38,20 @@ export interface CheckedState {
   error: string | null;
   /** when the grading mail opened the row (waiting for the file) */
   waitingSince: string | null;
+  /** the course's page in the OU assignment system */
+  ouUrl: string;
   notes: CheckedNote[];
 }
 
 /**
- * The host of the OU assignment system, where the bookmark hands the checked file over.
- * PROVISIONAL until the recon (plan Task 0) confirms where checked files are served.
+ * The host of the OU assignment system (Opal's "ouilassign" module; each course's assignments_url points
+ * there), where the bookmark hands the checked file over. PROVISIONAL until the recon (plan Task 0)
+ * confirms where the checked files themselves are served.
  */
-export const OU_ASSIGNMENT_HOST = "sheilta.apps.openu.ac.il";
+export const OU_ASSIGNMENT_HOST = "opal.openu.ac.il";
+
+/** Where to send the owner to fetch a checked file when the course has no assignments link of its own. */
+export const OU_ASSIGNMENTS_FALLBACK = "https://opal.openu.ac.il/my/";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const DAY = 86_400_000;
@@ -105,6 +111,8 @@ export interface MistakeLine {
   topic: string;
   source: "hint" | "tutor";
   at: string | null;
+  /** hint lines: how many of the part's hints I opened */
+  hints: { opened: number; levels: number } | null;
 }
 
 /** What to go over before the exam: the tutor's mistakes first, then the parts where I opened hints. */
@@ -114,11 +122,11 @@ export function mistakeLog(
 ): MistakeLine[] {
   const tutor: MistakeLine[] = notes
     .filter((x) => x.kind === "mistake" || x.kind === "missing")
-    .map((x) => ({ n: x.n, part: x.part, topic: cut((x.takeaway ?? x.tutor_note).trim(), 120), source: "tutor" as const, at: x.created_at }));
+    .map((x) => ({ n: x.n, part: x.part, topic: cut((x.takeaway ?? x.tutor_note).trim(), 120), source: "tutor" as const, at: x.created_at, hints: null }));
   const seen = new Set(tutor.map((t) => `${t.n}|${t.part ?? ""}`));
   const fromHints: MistakeLine[] = hints
     .filter((h) => !seen.has(`${h.n}|${h.part}`))
-    .map((h) => ({ n: h.n, part: h.part, topic: h.topic ?? "", source: "hint" as const, at: h.at }));
+    .map((h) => ({ n: h.n, part: h.part, topic: h.topic ?? "", source: "hint" as const, at: h.at, hints: { opened: h.opened, levels: h.levels } }));
   return [...tutor, ...fromHints];
 }
 
