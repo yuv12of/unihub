@@ -1,0 +1,123 @@
+/**
+ * Checked assignments: the tutor's checked PDF of a ממ"ן, read overnight into notes per question.
+ * Pure and client-safe: row states, the storage path, the push, the bookmark handoff and the list of
+ * mistakes to go over before the exam. Spec: docs/superpowers/specs/2026-12-09-checked-assignments-design.md
+ */
+import { semesterSlug } from "@/lib/assignmentFiles";
+import { semester } from "@/lib/semester";
+import type { PushItem } from "@/lib/push";
+import type { HintLogLine } from "@/lib/studyTools";
+
+export type CheckedStatus = "waiting_file" | "pending" | "done" | "failed";
+export type NoteKind = "mistake" | "missing" | "presentation" | "praise";
+export const NOTE_KINDS: NoteKind[] = ["mistake", "missing", "presentation", "praise"];
+
+export interface CheckedNote {
+  id: string;
+  part: string | null;
+  page: number | null;
+  pointsLost: number | null;
+  /** the tutor's words, as written */
+  tutorNote: string;
+  /** my line the note points at */
+  myLine: string | null;
+  kind: NoteKind;
+  /** Claude's "what to learn from this" */
+  takeaway: string | null;
+  understood: boolean;
+}
+
+export interface CheckedState {
+  /** the checked file and its reading are the owner's only */
+  available: boolean;
+  status: CheckedStatus | null;
+  grade: number | null;
+  fileName: string | null;
+  /** a 1-hour link to the checked PDF */
+  viewUrl: string | null;
+  error: string | null;
+  /** when the grading mail opened the row (waiting for the file) */
+  waitingSince: string | null;
+  notes: CheckedNote[];
+}
+
+/**
+ * The host of the OU assignment system, where the bookmark hands the checked file over.
+ * PROVISIONAL until the recon (plan Task 0) confirms where checked files are served.
+ */
+export const OU_ASSIGNMENT_HOST = "sheilta.apps.openu.ac.il";
+
+const MAX_BYTES = 50 * 1024 * 1024;
+const DAY = 86_400_000;
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+
+/** The grading mail opens a row; a file always queues a reading; done/failed only end a pending one. */
+export function nextStatus(current: CheckedStatus | null, event: "mail" | "file" | "done" | "failed"): CheckedStatus {
+  if (event === "file") return "pending";
+  if (event === "mail") return current ?? "waiting_file";
+  if (current === "pending") return event;
+  return current ?? "waiting_file";
+}
+
+export function checkedPath(uid: string, code: string, n: string, now: number): string {
+  return `${uid}/${code}/${semesterSlug(semester.semester)}/${now.toString(36)}-checked-${n}.pdf`;
+}
+
+/** The stuck point a mistake opens: "ממ״ן 01 ש׳2א: <takeaway>". */
+export function stuckTopic(label: string, part: string | null, takeaway: string): string {
+  return `${label}${part ? ` ש׳${part}` : ""}: ${cut(takeaway.trim(), 120)}`;
+}
+
+export function pushFor(a: { label: string; short: string; grade: number | null; code: string; n: string }): PushItem {
+  return {
+    key: `checked|${a.code}|${a.n}`,
+    title: `${a.label} ב${a.short} נבדק${a.grade === null ? "" : ` (${a.grade})`}`,
+    body: "לחצו כדי להביא את הערות הבודק",
+    url: `/courses/${a.code}/assignment/${a.n}?tool=checked`,
+  };
+}
+
+/** Still no file two full days after the grading mail: one line on Today. */
+export function needsNudge(row: { status: CheckedStatus; created_at: string }, nowIso: string): boolean {
+  return row.status === "waiting_file" && Date.parse(nowIso) - Date.parse(row.created_at) >= 2 * DAY;
+}
+
+/** What the bookmark posts from the OU page; anything else (other sites, other files) → null. */
+export function parseHandoff(origin: string, data: unknown): { name: string; bytes: ArrayBuffer; code: string; n: string } | null {
+  if (origin !== `https://${OU_ASSIGNMENT_HOST}`) return null;
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  if (d.type !== "unihub-checked") return null;
+  const code = String(d.code ?? "");
+  const n = String(d.n ?? "");
+  if (!/^\d{5}$/.test(code) || !/^\d{1,3}$/.test(n)) return null;
+  const bytes = d.bytes;
+  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < 5 || bytes.byteLength > MAX_BYTES) return null;
+  if (new TextDecoder().decode(new Uint8Array(bytes, 0, 5)) !== "%PDF-") return null;
+  const raw = String(d.name ?? "").trim().slice(0, 200);
+  const name = raw ? (/\.pdf$/i.test(raw) ? raw : `${raw}.pdf`) : `checked-${n}.pdf`;
+  return { name, bytes, code, n };
+}
+
+export interface MistakeLine {
+  n: string;
+  part: string | null;
+  topic: string;
+  source: "hint" | "tutor";
+  at: string | null;
+}
+
+/** What to go over before the exam: the tutor's mistakes first, then the parts where I opened hints. */
+export function mistakeLog(
+  hints: HintLogLine[],
+  notes: { n: string; part: string | null; kind: NoteKind; takeaway: string | null; tutor_note: string; created_at: string }[],
+): MistakeLine[] {
+  const tutor: MistakeLine[] = notes
+    .filter((x) => x.kind === "mistake" || x.kind === "missing")
+    .map((x) => ({ n: x.n, part: x.part, topic: cut((x.takeaway ?? x.tutor_note).trim(), 120), source: "tutor" as const, at: x.created_at }));
+  const seen = new Set(tutor.map((t) => `${t.n}|${t.part ?? ""}`));
+  const fromHints: MistakeLine[] = hints
+    .filter((h) => !seen.has(`${h.n}|${h.part}`))
+    .map((h) => ({ n: h.n, part: h.part, topic: h.topic ?? "", source: "hint" as const, at: h.at }));
+  return [...tutor, ...fromHints];
+}
