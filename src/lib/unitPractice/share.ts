@@ -32,23 +32,27 @@ export interface PracticeShare {
   exp: number;
 }
 
-const mac = (body: string, key: string) => createHmac("sha256", createHmac("sha256", "unihub-practice-share").update(key).digest()).update(body).digest();
+/** Each kind of share signs with its own derived key, so one kind's token is never accepted as another's. */
+const mac = (purpose: string, body: string, key: string) => createHmac("sha256", createHmac("sha256", purpose).update(key).digest()).update(body).digest();
 
-export function signShare(p: PracticeShare, key: string): string {
+export function signToken(purpose: string, p: { exp: number }, key: string): string {
   const body = Buffer.from(JSON.stringify(p)).toString("base64url");
-  return `${body}.${mac(body, key).toString("base64url")}`;
+  return `${body}.${mac(purpose, body, key).toString("base64url")}`;
 }
 
-export function unsignShare(t: string, key: string): PracticeShare | null {
+export function unsignToken<T extends { exp: number }>(purpose: string, t: string, key: string): T | null {
   const [body, sig] = String(t ?? "").split(".");
   if (!body || !sig) return null;
-  const want = mac(body, key);
+  const want = mac(purpose, body, key);
   const got = Buffer.from(sig, "base64url");
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
   try {
-    const p = JSON.parse(Buffer.from(body, "base64url").toString()) as PracticeShare;
+    const p = JSON.parse(Buffer.from(body, "base64url").toString()) as T;
     return p.exp > Date.now() ? p : null;
   } catch {
     return null;
   }
 }
+
+export const signShare = (p: PracticeShare, key: string) => signToken("unihub-practice-share", p, key);
+export const unsignShare = (t: string, key: string) => unsignToken<PracticeShare>("unihub-practice-share", t, key);

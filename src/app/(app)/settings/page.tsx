@@ -407,6 +407,7 @@ async function Settings() {
                 </section>
                 <ShareShortcut origin={origin} token={ingest} />
                 <PracticeShortcut origin={origin} token={ingest} />
+                {me?.is_admin && <CheckedShortcut origin={origin} token={ingest} />}
               </div>
             ),
           },
@@ -554,6 +555,57 @@ function PracticeShortcut({ origin, token }: { origin: string; token: string | n
           <li className="text-ink-soft">
             אם משהו לא בסדר (מפתח שגוי, יחידה בלי שאלות), השרת מחזיר שדה <b dir="ltr">error</b> עם הסבר בעברית. כדי לראות אותו, אפשר להוסיף{" "}
             <span className={step}>הצגת תוצאה</span> אחרי כל שלב בזמן הבנייה, ולמחוק אחר כך.
+          </li>
+        </ol>
+      ) : (
+        <p className="mt-3 text-sm">קודם צריך מפתח: לחצו &quot;התחלת חיבור הדואר&quot; למעלה.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings → Google tab: the Shortcut "Unihub ממ״ן בדוק" — share the tutor's checked PDF (downloaded from
+ * the assignment system), pick the assignment (waiting ones first), and it is read tonight
+ * (api/share/checked). Owner only, like the reading itself.
+ */
+function CheckedShortcut({ origin, token }: { origin: string; token: string | null }) {
+  const step = "rounded bg-bg px-1.5 py-0.5 font-medium";
+  const api = `${origin}/api/share/checked`;
+  return (
+    <section id="checked-share" className="panel mt-6 scroll-mt-24 p-5 sm:p-6" aria-labelledby="checked-share-title">
+      <h2 id="checked-share-title" className="section-title">
+        שיתוף מטלה בדוקה
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+        כשממ״ן נבדק: מורידים את הקובץ הבדוק ממערכת המטלות, <b>שיתוף</b> ← <b>Unihub ממ״ן בדוק</b>, בוחרים את המטלה (מה שמחכה מופיע ראשון), ולמחרת
+        בבוקר הערות הבודק מחכות בלשונית <b>הערות</b> של המטלה. בונים אותו פעם אחת, כ־5 דקות:
+      </p>
+      {token ? (
+        <ol className="mt-4 max-w-2xl list-decimal space-y-3 ps-5 text-sm leading-relaxed">
+          <li>
+            באפליקציית <b>קיצורים</b> צרו קיצור חדש בשם <b>Unihub ממ״ן בדוק</b>. בהגדרות שלו (סמל i) הפעילו <span className={step}>הצג בגיליון השיתוף</span> וסמנו
+            רק <b>PDF</b>.
+          </li>
+          <li>
+            <span className={step}>קבלת תוכן מ־URL</span> לכתובת:
+            <CopyField value={api} />
+            שיטה <b dir="ltr">GET</b>, ובכותרות <b dir="ltr">Authorization</b> עם הערך:
+            <CopyField value={`Bearer ${token}`} />
+            אחריו <span className={step}>בחירה מתוך רשימה</span> (&quot;איזו מטלה?&quot;), <span className={step}>קבלת ערך מילון</span> לפריט הנבחר מתוך{" "}
+            <b>תוכן ה־URL</b>, ו<span className={step}>הגדרת משתנה</span> בשם <b dir="ltr">pick</b>.
+          </li>
+          <li>
+            <b>שליחה:</b> <span className={step}>קבלת תוכן מ־URL</span> לאותה כתובת, שיטה <b dir="ltr">POST</b>, עם הכותרת, וגוף <b dir="ltr">JSON</b> עם שני
+            שדות: <b dir="ltr">name</b> (טקסט: <b>קלט הקיצור</b> ← <b>שם</b>) ו־<b dir="ltr">pick</b> (טקסט: המשתנה <b dir="ltr">pick</b>).
+          </li>
+          <li>
+            <span className={step}>קבלת ערך מילון</span> עם המפתח <b dir="ltr">upload</b>, ואחריו <span className={step}>קבלת תוכן מ־URL</span> לכתובת שהתקבלה:
+            שיטה <b dir="ltr">PUT</b>, גוף <b>קובץ</b> עם <b>קלט הקיצור</b>.
+          </li>
+          <li>
+            עוד <span className={step}>קבלת ערך מילון</span> עם המפתח <b dir="ltr">finish</b> מתוך התוצאה של שלב 3, ואחריו{" "}
+            <span className={step}>קבלת תוכן מ־URL</span> לכתובת הזו בשיטה <b dir="ltr">POST</b>, ו<span className={step}>הצגת הודעה</span> עם התוצאה.
           </li>
         </ol>
       ) : (
