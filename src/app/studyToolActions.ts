@@ -8,7 +8,8 @@
  */
 import { action, must } from "@/app/guard";
 import { adminClient } from "@/lib/supabase/admin";
-import { semesterSlug, sheetFor } from "@/lib/assignmentFiles";
+import { BUCKET, WEEK, sheetForTask } from "@/lib/sheetLink";
+import { semesterSlug } from "@/lib/assignmentFiles";
 import { chapterUrl, getBooks } from "@/lib/books";
 import { readingByCourse } from "@/lib/books";
 import { NUMBER_LIKE, isStatementList, parseStatements, type Statement } from "@/lib/statements";
@@ -186,23 +187,6 @@ export async function getCiteSource(code: string, n: string): Promise<CiteSource
     const tokens = [...new Set([...text.matchAll(NUMBER_LIKE)].map((m) => m[0]))].slice(0, 400);
     return { note: { name: note.name.replace(/\.pdf$/i, ""), url: note.url, modified: note.modified_at, read: !!text.trim() }, tokens };
   });
-}
-
-// ---------- what the scheduled task needs: the sheet ----------
-
-const BUCKET = "assignment-files";
-const WEEK = 7 * 24 * 3600;
-
-/**
- * Assignment n's own sheet (not a booklet of all of them), with a link that lasts a week: the
- * scheduled task that writes hints and reviews can't open the private bucket itself.
- */
-async function sheetForTask(supabase: Sb, code: string, n: string): Promise<{ url: string | null } | null> {
-  const { data: rows } = await supabase.from("assignment_files").select("id, n, kind, path, url").match({ course_code: code, semester: semester.semester }).order("created_at");
-  const file = sheetFor((rows ?? []).map((r) => ({ ...r, pdf: !!r.path && /\.pdf$/i.test(r.path as string) })), n);
-  if (!file?.path || file.n !== n) return null;
-  const { data } = (await adminClient()?.storage.from(BUCKET).createSignedUrl(file.path as string, WEEK)) ?? { data: null };
-  return { url: data?.signedUrl ?? null };
 }
 
 // ---------- graduated hints ----------

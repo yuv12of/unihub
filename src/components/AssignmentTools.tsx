@@ -4,14 +4,8 @@ import { useState, useSyncExternalStore } from "react";
 import { AssignmentQuestions, type TrackedAssignment } from "@/components/AssignmentQuestions";
 import { CitationFinder, CiteCheck, type OpenInBook } from "@/components/Citations";
 import { Hints, ProofReviewPanel } from "@/components/StudyHelp";
-
-type Tool = "track" | "cite" | "hints" | "review";
-const TOOLS: [Tool, string][] = [
-  ["track", "מעקב"],
-  ["cite", "משפטים"],
-  ["hints", "רמזים"],
-  ["review", "בדיקה"],
-];
+import { CheckedNotes } from "@/components/CheckedNotes";
+import { TOOLS, pickTool, type Tool } from "@/lib/assignmentTools";
 const KEY = "assignment:tool";
 const CHANGED = "unihub:assignment-tool";
 const subscribe = (change: () => void) => {
@@ -32,14 +26,16 @@ const readSaved = () => {
 
 /**
  * Everything beside an assignment's sheet: where I am question by question, the course's numbered
- * statements (find one, and check the ones my solution cites), hints one at a time, and the review
- * of my solution. One tab at a time; a tab loads when first opened and then keeps its state.
+ * statements (find one, and check the ones my solution cites), hints one at a time, the review
+ * of my solution, and the tutor's notes once it is checked. One tab at a time; a tab loads when first opened and then keeps its state.
  */
 export function AssignmentTools({ code, color, tracked, onOpenBook }: { code: string; color: string; tracked: TrackedAssignment; onOpenBook: OpenInBook }) {
   // the tab I used last, remembered on this device (read after hydration, so the server's "track" matches)
   const saved = useSyncExternalStore(subscribe, readSaved, () => null);
+  // a link with ?tool=checked (the "assignment checked" push) opens that tab
+  const search = useSyncExternalStore(subscribe, () => window.location.search, () => "");
   const [picked, setPicked] = useState<Tool | null>(null);
-  const tab: Tool = picked ?? (TOOLS.some(([t]) => t === saved) ? (saved as Tool) : "track");
+  const tab: Tool = picked ?? pickTool(search, saved);
   const [opened, setOpened] = useState<Tool[]>([]);
   const seen = new Set<Tool>([...opened, tab]);
   const choose = (t: Tool) => {
@@ -91,6 +87,7 @@ export function AssignmentTools({ code, color, tracked, onOpenBook }: { code: st
           )}
           {t === "hints" && <Hints code={code} n={tracked.n} label={tracked.label} />}
           {t === "review" && <ProofReviewPanel code={code} n={tracked.n} label={tracked.label} />}
+          {t === "checked" && <CheckedNotes code={code} n={tracked.n} label={tracked.label} />}
         </div>
       ))}
     </div>

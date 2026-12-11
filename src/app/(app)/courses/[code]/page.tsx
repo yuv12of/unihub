@@ -25,7 +25,7 @@ import { assignmentFileUrls, getAssignmentFiles } from "@/lib/assignmentFilesDat
 import { answerFor, extrasFor, linkFor, sheetFor } from "@/lib/assignmentFiles";
 import { AllAssignmentsButton } from "@/components/AssignmentLinks";
 import { aimedExam, attemptScore, getMockAttempts, getPastExams, runway, semesterEnd, type Runway } from "@/lib/exams";
-import { getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trackerData";
+import { getCheckedStatuses, getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trackerData";
 import { AssignmentBoard } from "@/components/assignments/AssignmentBoard";
 import { CrunchList, StrategyBody } from "@/components/Strategy";
 import { paceWindow } from "@/lib/pace";
@@ -58,7 +58,7 @@ async function Course({ params }: Pick<PageProps<"/courses/[code]">, "params">) 
   await connection();
   const { code } = await params;
   const today = todayInIsrael();
-  const [{ progress, plan, events, status, courses, exams, prefs, offDays }, rows, books, forum, stuck, notes, spent, reviews, pastExams, questions, checks, pace] = await Promise.all([
+  const [{ progress, plan, events, status, courses, exams, prefs, offDays }, rows, books, forum, stuck, notes, spent, reviews, pastExams, questions, checks, pace, checked] = await Promise.all([
     getUserPlan(today),
     getSessionRows(),
     getBooks(),
@@ -71,6 +71,7 @@ async function Course({ params }: Pick<PageProps<"/courses/[code]">, "params">) 
     getQuestions(code),
     getChecks(code),
     getPaceLog(code),
+    getCheckedStatuses(code),
   ]);
   const c = courses.find((x) => x.code === code);
   if (!c) notFound();
@@ -282,6 +283,7 @@ async function Course({ params }: Pick<PageProps<"/courses/[code]">, "params">) 
                         review: reviews.find((r) => r.course_code === code && r.n === a.n) ?? null,
                         spent: spent[`${code}|${a.n}`],
                         sheetHref: sheetFor(sheets, a.n) ? `/courses/${code}/assignment/${a.n}` : null,
+                        checked: checked[a.n] ?? null,
                         link: linkFor(sheets, a.n)?.url ?? null,
                         answer: (() => {
                           const f = answerFor(sheets, a.n);

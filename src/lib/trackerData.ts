@@ -51,3 +51,12 @@ export async function getSubmitStates(
     return {};
   }
 }
+
+/** Checked assignments of the course (lib/checked): status by assignment number (empty before 0049). */
+export async function getCheckedStatuses(code: string): Promise<Record<string, import("@/lib/checked").CheckedStatus>> {
+  if (!supabaseEnabled) return {};
+  const sb = await createClient();
+  const { data, error } = await sb.from("checked_assignments").select("n, status").match({ course_code: code, semester: semester.semester });
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.n as string, r.status as import("@/lib/checked").CheckedStatus]));
+}

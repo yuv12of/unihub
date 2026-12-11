@@ -9,6 +9,7 @@ import { assignmentFileUrl, getAssignmentFiles } from "@/lib/assignmentFilesData
 import { BOOKLET, sheetFor } from "@/lib/assignmentFiles";
 import { CURRENT_SEMESTER, daysBetween, formatHebrewDate, todayInIsrael, typeLabel } from "@/lib/semester";
 import { AssignmentReader } from "@/components/AssignmentReader";
+import { CheckedNotes } from "@/components/CheckedNotes";
 import { Icon } from "@/components/Icon";
 
 export default function AssignmentPage({ params }: PageProps<"/courses/[code]/assignment/[n]">) {
@@ -43,6 +44,11 @@ async function Assignment({ params }: Pick<PageProps<"/courses/[code]/assignment
         <p className="panel mt-6 p-5 text-ink-soft">
           {file ? "לא הצלחתי לפתוח את הקובץ. נסו לרענן את הדף." : "דף המטלה עוד לא הועלה. מעלים את קובצי המטלות פעם בסמסטר, בלשונית המטלות של הקורס."}
         </p>
+        {a?.type === "file" && (
+          <div className="panel mt-6 p-5">
+            <CheckedNotes code={code} n={a.n} label={label} />
+          </div>
+        )}
       </div>
     );
 

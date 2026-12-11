@@ -34,6 +34,8 @@ export interface RuleResult {
   summary: string | null;
   actions: { text: string; date?: string }[];
   updates: RuleUpdate[];
+  /** a checked file assignment (ממ"ן): Unihub asks for the tutor's checked file (lib/checked) */
+  checked?: { course_code: string; n: string; grade: number | null; label: string; short: string };
 }
 
 export interface TutorialLike {
@@ -247,10 +249,14 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
 
   // 3. Assignment checked: grade from the attached letter.
   if (/סיום בדיקת מטלה|בדיקת המטלה הסתיימה/.test(subject)) {
-    const nm = pdfText.match(/(מטלה|ממ["״']?[נןח])\s*(?:מס['׳]?\s*)?(\d{1,2})/);
-    const grade = pdfText.match(/ציון[^\d\n]{0,12}(\d{1,3})(?!\d)/)?.[1];
-    const a = code && nm ? assignmentOf(courses, code, nm[2], nm[1]) : null;
-    if (a && grade && Number(grade) <= 100) {
+    // The letter says "ציונך במטלה 100"; its text can also come out in visual order ("100 ציונך במטלה",
+    // "01 … בדיקת מטלה"), so both orders are read.
+    const fwd = pdfText.match(/(מטלה|ממ["״']?[נןח])[ \t]*(?:מס['׳]?[ \t]*)?(\d{1,2})(?!\d)/);
+    const back = fwd ? null : pdfText.match(/(?<!\d)(\d{1,2})\s+[^\d\n]{0,40}בדיקת (מטלה|ממ["״']?[נןח])/);
+    const nm = fwd ? { word: fwd[1], num: fwd[2] } : back ? { word: back[2], num: back[1] } : null;
+    const grade = (pdfText.match(/ציו[נן]ך?[^\d\n]{0,12}(\d{1,3})(?!\d)/) ?? pdfText.match(/(?<!\d)(\d{1,3})\s+ציו[נן]ך?/))?.[1];
+    const a = code && nm ? assignmentOf(courses, code, nm.num, nm.word) : null;
+    if (a && code && grade && Number(grade) <= 100) {
       const label = `${typeLabel[a.type]} ${a.n} ב${themeOf(courses, code).short}`;
       result.updates.push({
         kind: "grade",
@@ -258,6 +264,7 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
         detail: "לחצו כדי לרשום את הציון ולסמן שהמטלה הוגשה.",
         payload: { course_code: code, n: a.n, grade: Number(grade) },
       });
+      if (a.type === "file") result.checked = { course_code: code, n: a.n, grade: Number(grade), label: `${typeLabel[a.type]} ${a.n}`, short: themeOf(courses, code).short };
       result.category ??= "קורס";
       result.summary ??= `${label} נבדקה. הציון: ${grade}.`;
     } else {

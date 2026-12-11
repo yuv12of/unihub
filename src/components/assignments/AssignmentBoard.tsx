@@ -46,6 +46,8 @@ export interface CardData {
   spent?: number;
   /** the sheet in the reader */
   sheetHref: string | null;
+  /** the tutor's checked file and notes (lib/checked), when the assignment was checked */
+  checked?: import("@/lib/checked").CheckedStatus | null;
   /** online assignments: the quiz on Opal */
   link: string | null;
   answer: { id: string; name: string; href: string | null } | null;
@@ -574,6 +576,11 @@ function DoneRow({ code, color, editable, card }: { code: string; color: string;
           <Icon name="clip" className="size-4" />
           ההגשה שלי
         </a>
+      )}
+      {card.checked && (
+        <Link href={`/courses/${code}/assignment/${card.n}?tool=checked`} className={card.checked === "waiting_file" ? "btn text-sm" : "btn-ghost text-sm"}>
+          {card.checked === "waiting_file" ? "להביא את הקובץ הבדוק" : "הערות הבודק"}
+        </Link>
       )}
       {status === "submitted" && (
         <label className="flex items-center gap-2 text-sm">
