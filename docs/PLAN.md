@@ -150,7 +150,7 @@ practice_reviews_one_pending). lib/practiceAttach: a waiting review takes a new 
 (isNewerRequest, update guarded by requested_at); an insert that hits the index updates the waiting review instead; a file
 that ends up used by no question is deleted. Re-sharing before the 05:25 run replaces the file.
 
-## CHECKED ASSIGNMENTS (10.12.2026, 0049 not yet applied)
+## CHECKED ASSIGNMENTS (10.12.2026, 0049 APPLIED live 11.12)
 The tutor's checked ממ"ן, per question. Spec docs/superpowers/specs/2026-12-09-checked-assignments-design.md, plan docs/superpowers/plans/2026-12-09-checked-assignments.md.
 - Trigger: the grading mail (lib/mailRules §3; FIXED 10.12: the letter says "ציונך במטלה", the old pattern wanted "ציון", so grades were never recorded) → `checked_open` RPC (owner only, once) → push "ממ״ן 01 באינפי נבדק (100)" to `?tool=checked`.
 - File in: bookmark on Opal's assignment system (OU_ASSIGNMENT_HOST in lib/checked, provisional until checked with the owner signed in) → /checked/receive; Shortcut "Unihub ממ״ן בדוק" (/api/share/checked, Settings → Google tab); or upload in the הערות tab. All end in lib/checkedAttach.
