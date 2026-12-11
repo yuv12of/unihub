@@ -229,3 +229,6 @@ export const attachCheckedFile = w(Checked.attachCheckedFile);
 export const retryChecked = w(Checked.retryChecked);
 export const setCheckedUnderstood = w(Checked.setCheckedUnderstood);
 export const getMistakeLog = w(Checked.getMistakeLog);
+
+import * as Opal from "@/app/opalActions";
+export const saveOpalSync = w(Opal.saveOpalSync);

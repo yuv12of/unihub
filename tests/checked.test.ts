@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  OU_ASSIGNMENT_HOST,
   checkedPath,
   mistakeLog,
   needsNudge,
   nextStatus,
-  parseHandoff,
   pushFor,
   stuckTopic,
-  guessChecked,
 } from "@/lib/checked";
 import type { HintLogLine } from "@/lib/studyTools";
-import { bookmarklet } from "@/lib/sheilta";
 
 describe("nextStatus", () => {
   it("opens a waiting row on the grading mail", () => {
@@ -75,37 +71,6 @@ describe("needsNudge", () => {
   });
 });
 
-describe("parseHandoff", () => {
-  const pdf = new TextEncoder().encode("%PDF-1.7 checked").buffer;
-  const origin = `https://${OU_ASSIGNMENT_HOST}`;
-  const ok = { type: "unihub-checked", name: "checked.pdf", code: "20474", n: "01", bytes: pdf };
-  it("takes a PDF from the OU assignment system", () => {
-    const h = parseHandoff(origin, ok);
-    expect(h).not.toBeNull();
-    expect(h!.code).toBe("20474");
-    expect(h!.n).toBe("01");
-    expect(h!.name).toBe("checked.pdf");
-    expect(h!.title).toBe("");
-  });
-  it("ignores other sites", () => {
-    expect(parseHandoff("https://evil.example", ok)).toBeNull();
-  });
-  it("ignores files that aren't PDFs", () => {
-    expect(parseHandoff(origin, { ...ok, bytes: new TextEncoder().encode("<html>").buffer })).toBeNull();
-  });
-  it("ignores bad course codes and numbers", () => {
-    expect(parseHandoff(origin, { ...ok, code: "2047" })).toBeNull();
-    expect(parseHandoff(origin, { ...ok, n: "x1" })).toBeNull();
-  });
-  it("takes a file without course and number (the page then asks which assignment)", () => {
-    const h = parseHandoff(origin, { type: "unihub-checked", name: "x.pdf", bytes: pdf, title: "ממ\"ן 11 - חשבון אינפיניטסימלי 1" });
-    expect(h).toMatchObject({ code: null, n: null, title: "ממ\"ן 11 - חשבון אינפיניטסימלי 1" });
-  });
-  it("ignores other messages", () => {
-    expect(parseHandoff(origin, { ...ok, type: "other" })).toBeNull();
-    expect(parseHandoff(origin, "hello")).toBeNull();
-  });
-});
 
 describe("mistakeLog", () => {
   const hint = (n: string, part: string): HintLogLine => ({ n, part, topic: `נושא ${part}`, opened: 2, levels: 3, at: "2026-12-01T00:00:00Z" });
@@ -142,51 +107,4 @@ describe("mistakeLog", () => {
   });
 });
 
-describe("guessChecked: which assignment the Opal page is about", () => {
-  // the semester's file assignments, in order per course
-  const files = [
-    { code: "20474", n: "01" },
-    { code: "20474", n: "03" },
-    { code: "20109", n: "01" },
-  ];
-  it("ממ״ן 12 on a page naming the course is that course's second file assignment", () => {
-    expect(guessChecked('ממ"ן 12 - חשבון אינפיניטסימלי 1 (20474)', files)).toEqual({ code: "20474", n: "03" });
-  });
-  it("falls back to the only waiting assignment", () => {
-    expect(guessChecked("מטלה", files, [{ course_code: "20109", n: "01" }])).toEqual({ code: "20109", n: "01" });
-  });
-  it("no guess when it can't tell", () => {
-    expect(guessChecked("מטלה", files)).toBeNull();
-    expect(guessChecked("מטלה", files, [{ course_code: "20109", n: "01" }, { course_code: "20474", n: "01" }])).toBeNull();
-  });
-});
 
-describe("the bookmark", () => {
-  const js = decodeURIComponent(bookmarklet("https://unihub.example").slice("javascript:".length));
-  it("still syncs Sheilta", () => {
-    expect(js).toContain("coursesApi/get");
-  });
-  it("on the assignment system hands the checked file to Unihub's receive page", () => {
-    expect(js).toContain(OU_ASSIGNMENT_HOST);
-    expect(js).toContain("unihub-checked");
-    expect(js).toContain("https://unihub.example/checked/receive");
-  });
-  it("opens the Unihub window before downloading (a later window.open is blocked on phones)", () => {
-    const branch = js.slice(js.indexOf(OU_ASSIGNMENT_HOST));
-    expect(branch.indexOf("window.open(")).toBeGreaterThan(-1);
-    expect(branch.indexOf("window.open(")).toBeLessThan(branch.indexOf("fetch("));
-  });
-  it("asks before handing over a lone PDF (it may be the question sheet, not the checked file)", () => {
-    const branch = js.slice(js.indexOf(OU_ASSIGNMENT_HOST));
-    expect(branch).toContain("confirm(");
-    expect(branch.indexOf("confirm(")).toBeLessThan(branch.indexOf("window.open("));
-  });
-  it("says so when the Unihub window is blocked", () => {
-    expect(js).toContain("if(!w){alert(");
-  });
-  it("only talks to the Unihub origin", () => {
-    expect(js).toContain("e.origin!=='https://unihub.example'");
-    expect(js).toContain("postMessage(");
-    expect(js).toMatch(/postMessage\([^)]*'https:\/\/unihub\.example'/);
-  });
-});

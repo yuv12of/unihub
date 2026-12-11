@@ -60,3 +60,12 @@ export async function getCheckedStatuses(code: string): Promise<Record<string, i
   if (error) return {};
   return Object.fromEntries((data ?? []).map((r) => [r.n as string, r.status as import("@/lib/checked").CheckedStatus]));
 }
+
+/** The Opal sync (lib/opal) for a course: each assignment's own Opal page and status (empty before 0050). */
+export async function getOpalAssignments(code: string): Promise<Record<string, { url: string | null; status: import("@/lib/opal").OpalStatus }>> {
+  if (!supabaseEnabled) return {};
+  const sb = await createClient();
+  const { data, error } = await sb.from("opal_assignments").select("n, url, status").match({ course_code: code, semester: semester.semester });
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.n as string, { url: r.url as string | null, status: r.status as import("@/lib/opal").OpalStatus }]));
+}

@@ -517,6 +517,11 @@ student can learn from it before the exam. The tutor's words are copied as writt
             error = 'לא הצלחתי להוריד את הקובץ הבדוק'
      where id = '<id>';
    and move on. When sheet_url is set, read the sheet the same way to know the questions and part keys.
+   Points per question as Opal shows them ("מרכיבי הציון", when synced):
+     select parts from opal_assignments where user_id = 'ffc91068-ed7d-45bf-8f81-73f67d0f6cfd'
+       and course_code = '<code>' and n = '<n>';
+   Use them to see where points were lost (a question's points below its weight in the sheet).
+   The checked PDF from Opal is your submission with the tutor's red pen strokes drawn on the pages.
 
 3. For each remark the tutor wrote (a margin note, a crossed line with a comment, points taken off, a summary
    at the end), decide:

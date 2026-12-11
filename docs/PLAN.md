@@ -156,3 +156,9 @@ The tutor's checked ממ"ן, per question. Spec docs/superpowers/specs/2026-12-0
 - File in: bookmark on Opal's assignment system (OU_ASSIGNMENT_HOST in lib/checked, provisional until checked with the owner signed in) → /checked/receive; Shortcut "Unihub ממ״ן בדוק" (/api/share/checked, Settings → Google tab); or upload in the הערות tab. All end in lib/checkedAttach.
 - Reading: 05:25 task step 9 (docs/scheduled-tasks.md) → checked_notes (tutor's words as written + Claude's takeaway apart), stuck points, notification.
 - Site: הערות tab (components/CheckedNotes), "הערות הבודק" on the course board's done row, Today card after 2 days without the file, exam list in the רמזים tab merges tutor mistakes (getMistakeLog).
+
+## OPAL SYNC (11.12.2026, 0050 not yet applied)
+Recon with the owner signed in (lib/opal header has the details): Opal's mod/ouilassign list has each assignment's own page, status (checked/checking/wait/notsubmitted) and grade; a ממ"ן page has "מרכיבי הציון" and, once checked, a marked-up file whose editpdf/download.php is the PDF with the tutor's pen strokes. No CSP or COOP.
+- The bookmark on any Opal page opens /checked/receive, then loads /opal-sync.js (public; lib/opalScript), which says hello, gets my courses' lists + files already here, reads every list, opens checked ממ"נים, downloads marked-up files it doesn't have, and posts it all back.
+- /checked/receive (OpalReceive) checks it (cleanOpalMessage: Opal origin, opener only, my courses), saveOpalSync writes opal_assignments + grades into progress; checked with no marked-up file → done ("הבודק לא החזיר קובץ עם הערות"); files → attachCheckedFile → tonight's reading.
+- Site: "באופל" on every assignment card and in the הערות tab (own page), Opal status on cards, points per question in the tab. The old one-file handoff (parseHandoff/guessChecked/CheckedReceive) is gone.

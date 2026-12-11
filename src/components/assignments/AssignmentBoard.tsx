@@ -6,6 +6,7 @@
  * an assignment lives in its card: parts, pace, material, sheet, links, submitted file, grade.
  */
 import Link from "next/link";
+import { OPAL_STATUS_LABEL } from "@/lib/opal";
 import { useRouter } from "next/navigation";
 import { startTransition, useOptimistic, useState, useTransition } from "react";
 import { deleteAssignmentFile, saveProgress, setAssignmentFileN, setQuestionCount, setQuestionState, toggleCheck } from "@/app/act";
@@ -48,8 +49,10 @@ export interface CardData {
   sheetHref: string | null;
   /** the tutor's checked file and notes (lib/checked), when the assignment was checked */
   checked?: import("@/lib/checked").CheckedStatus | null;
-  /** online assignments: the quiz on Opal */
+  /** the assignment's own page on Opal (the Opal sync; for online ones also a link I added by hand) */
   link: string | null;
+  /** the status Opal showed at the last sync (lib/opal) */
+  opalStatus?: import("@/lib/opal").OpalStatus | null;
   answer: { id: string; name: string; href: string | null } | null;
   extras: { id: string; name: string; href: string | null }[];
   /** this assignment's stored sheet files, for moving or deleting */
@@ -226,6 +229,9 @@ function Card({
             </span>
           )}
           {card.type === "online" && <span className="mt-1 block text-xs text-ink-soft">מטלה מקוונת, נפתרת באופל</span>}
+          {card.type === "file" && (card.opalStatus === "checking" || card.opalStatus === "wait") && (
+            <span className="mt-1 block text-xs text-ink-soft">באופל: {OPAL_STATUS_LABEL[card.opalStatus]}</span>
+          )}
           {!expanded && card.reading && (
             <span className="mt-2 block truncate text-xs text-ink-soft">
               חומר: <MathText text={card.reading.label} />
@@ -262,6 +268,12 @@ function Card({
                   </button>
                 )
               ))}
+            {card.type === "file" && card.link && (
+              <a href={card.link} target="_blank" rel="noreferrer" className="btn">
+                באופל
+                <Icon name="chevronLeft" className="size-4" />
+              </a>
+            )}
             {card.type === "file" &&
               (card.answer ? (
                 <a href={card.answer.href ?? undefined} target="_blank" rel="noreferrer" className="btn" dir="auto">
