@@ -109,6 +109,15 @@ export function CheckedNotes({ code, n, label }: { code: string; n: string; labe
           {state?.grade != null && <span className="ms-2 text-sm tabular-nums text-ink-soft">ציון {state.grade}</span>}
         </h3>
         <p className="mt-1 text-sm text-ink-soft">מה הבודק כתב, שאלה אחר שאלה, ומה כדאי לקחת מזה לבחינה.</p>
+        {!!state?.parts.length && (
+          <ul className="mt-2 flex flex-wrap gap-1.5 text-xs" aria-label="מרכיבי הציון">
+            {state.parts.map((p) => (
+              <li key={p.name} className="rounded-full bg-bg px-2 py-0.5 tabular-nums">
+                {p.name}: {p.points} נק׳
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <input
         ref={input}
@@ -140,8 +149,8 @@ export function CheckedNotes({ code, n, label }: { code: string; n: string; labe
       {state?.available && state.status === "waiting_file" && (
         <div className="space-y-3 rounded-lg bg-bg p-3 text-sm">
           <p>
-            המטלה נבדקה. כדי לקרוא את ההערות צריך את הקובץ הבדוק: פותחים את המטלה במערכת המטלות ולוחצים על הסימנייה <b>Unihub</b>, או מורידים את הקובץ
-            ומשתפים אותו ל־<b>Unihub ממ״ן בדוק</b>.
+            המטלה נבדקה. כדי לקרוא את ההערות צריך את הקובץ הבדוק: באופל לוחצים על הסימנייה <b>Unihub</b> (בכל דף, היא עוברת על כל הקורסים), או מורידים
+            את הקובץ ומשתפים אותו ל־<b>Unihub ממ״ן בדוק</b>.
           </p>
           {fetchHere(true)}
         </div>
@@ -178,7 +187,11 @@ export function CheckedNotes({ code, n, label }: { code: string; n: string; labe
         <div className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span className="font-medium">
-              {mistakes.length ? `${questions.size || mistakes.length} ${questions.size === 1 ? "שאלה" : "שאלות"} עם הערות` : "אין הערות. כל הכבוד"}
+              {mistakes.length
+                ? `${questions.size || mistakes.length} ${questions.size === 1 ? "שאלה" : "שאלות"} עם הערות`
+                : state.fileName
+                  ? "אין הערות. כל הכבוד"
+                  : "הבודק לא החזיר קובץ עם הערות, רק את הציון."}
             </span>
             {state.viewUrl && (
               <a href={state.viewUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">
@@ -231,7 +244,12 @@ export function CheckedNotes({ code, n, label }: { code: string; n: string; labe
               </ul>
             </div>
           ))}
-          <div className="border-t border-rule pt-3">{upload("לקרוא שוב מקובץ אחר")}</div>
+          <div className="flex flex-wrap gap-2 border-t border-rule pt-3">
+            <a href={state.ouUrl} target="_blank" rel="noopener noreferrer" className="btn text-sm">
+              באופל
+            </a>
+            {upload(state.fileName ? "לקרוא שוב מקובץ אחר" : "להעלות קובץ בדוק")}
+          </div>
         </div>
       )}
     </section>

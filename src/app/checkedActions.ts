@@ -20,10 +20,15 @@ const HOUR = 3600;
 type Sb = ActionCtx["supabase"];
 
 async function state(supabase: Sb, userId: string, isAdmin: boolean, code: string, n: string): Promise<CheckedState> {
-  const { data: uc } = await supabase.from("user_courses").select("assignments_url").match({ user_id: userId, course_code: code, semester: semester.semester }).maybeSingle();
-  const link = (uc?.assignments_url as string | null) ?? "";
+  const key = { user_id: userId, course_code: code, semester: semester.semester };
+  const [{ data: uc }, { data: opal }] = await Promise.all([
+    supabase.from("user_courses").select("assignments_url").match(key).maybeSingle(),
+    supabase.from("opal_assignments").select("url, parts").match({ ...key, n }).maybeSingle(),
+  ]);
+  const link = (opal?.url as string | null) ?? (uc?.assignments_url as string | null) ?? "";
   const ouUrl = /^https:\/\/[\w.-]*openu\.ac\.il\//.test(link) ? link : OU_ASSIGNMENTS_FALLBACK;
-  const empty: CheckedState = { available: isAdmin, status: null, grade: null, fileName: null, viewUrl: null, error: null, waitingSince: null, ouUrl, notes: [] };
+  const parts = Array.isArray(opal?.parts) ? (opal.parts as { name: string; points: number }[]) : [];
+  const empty: CheckedState = { available: isAdmin, status: null, grade: null, fileName: null, viewUrl: null, error: null, waitingSince: null, ouUrl, parts, notes: [] };
   const { data: row, error } = await supabase
     .from("checked_assignments")
     .select("id, status, grade, file_path, file_name, error, created_at")
@@ -67,6 +72,7 @@ async function state(supabase: Sb, userId: string, isAdmin: boolean, code: strin
     error: row.error as string | null,
     waitingSince: status === "waiting_file" ? (row.created_at as string) : null,
     ouUrl,
+    parts,
     notes,
   };
 }

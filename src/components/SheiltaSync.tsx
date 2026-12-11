@@ -116,6 +116,14 @@ export function SheiltaSync({ last, editable }: { last: { syncedAt: string; coun
             </a>
             , מתחברים, ולוחצים על הסימנייה. הדף הזה נפתח עם הנתונים ומעדכן את התכנית.
           </li>
+          <li>
+            אותה סימנייה עובדת גם ב
+            <a className="underline decoration-rule underline-offset-4" href="https://opal.openu.ac.il/my/" target="_blank" rel="noreferrer">
+              אופל
+            </a>
+            : לחיצה אחת בכל דף עוברת על המטלות של כל הקורסים. כל מטלה מקבלת קישור לדף שלה באופל, הציונים מתעדכנים, ומטלות בדוקות עם הערות
+            הבודק נקראות בלילה.
+          </li>
         </ol>
         <p className="mt-3 text-xs text-ink-soft">
           מה הסימנייה עושה: קוראת את רשימת הקורסים שלך מהשאילתא (מספר, שם, סמסטר, מצב, ציון) ופותחת את הדף הזה איתה. מה שמתעדכן: קורס שעברת מסומן &quot;הושלם&quot; עם הציון; קורס שלא הושלם

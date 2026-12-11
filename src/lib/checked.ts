@@ -38,22 +38,16 @@ export interface CheckedState {
   error: string | null;
   /** when the grading mail opened the row (waiting for the file) */
   waitingSince: string | null;
-  /** the course's page in the OU assignment system */
+  /** the assignment's own page on Opal (from the Opal sync), else the course's assignment list */
   ouUrl: string;
+  /** "מרכיבי הציון" from Opal: points per question */
+  parts: { name: string; points: number }[];
   notes: CheckedNote[];
 }
-
-/**
- * The host of the OU assignment system (Opal's "ouilassign" module; each course's assignments_url points
- * there), where the bookmark hands the checked file over. PROVISIONAL until the recon (plan Task 0)
- * confirms where the checked files themselves are served.
- */
-export const OU_ASSIGNMENT_HOST = "opal.openu.ac.il";
 
 /** Where to send the owner to fetch a checked file when the course has no assignments link of its own. */
 export const OU_ASSIGNMENTS_FALLBACK = "https://opal.openu.ac.il/my/";
 
-const MAX_BYTES = 50 * 1024 * 1024;
 const DAY = 86_400_000;
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
@@ -86,40 +80,6 @@ export function pushFor(a: { label: string; short: string; grade: number | null;
 /** Still no file two full days after the grading mail: one line on Today. */
 export function needsNudge(row: { status: CheckedStatus; created_at: string }, nowIso: string): boolean {
   return row.status === "waiting_file" && Date.parse(nowIso) - Date.parse(row.created_at) >= 2 * DAY;
-}
-
-/**
- * What the bookmark posts from the OU page; anything else (other sites, other files) → null. The course
- * and number are optional (the receive page asks, see guessChecked); when sent, they must be valid.
- */
-export function parseHandoff(origin: string, data: unknown): { name: string; bytes: ArrayBuffer; code: string | null; n: string | null; title: string } | null {
-  if (origin !== `https://${OU_ASSIGNMENT_HOST}`) return null;
-  if (!data || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
-  if (d.type !== "unihub-checked") return null;
-  const code = d.code == null ? null : String(d.code);
-  const n = d.n == null ? null : String(d.n);
-  if ((code !== null && !/^\d{5}$/.test(code)) || (n !== null && !/^\d{1,3}$/.test(n))) return null;
-  const bytes = d.bytes;
-  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < 5 || bytes.byteLength > MAX_BYTES) return null;
-  if (new TextDecoder().decode(new Uint8Array(bytes, 0, 5)) !== "%PDF-") return null;
-  const raw = String(d.name ?? "").trim().slice(0, 200);
-  const name = raw ? (/\.pdf$/i.test(raw) ? raw : `${raw}.pdf`) : `checked-${n}.pdf`;
-  return { name, bytes, code, n, title: String(d.title ?? "").trim().slice(0, 200) };
-}
-
-/**
- * Which assignment the Opal page is about: "ממ״ן 12" + a course code in the title → that course's second
- * file assignment (OU numbers ממ"נים 11, 12, … in order); else the one assignment waiting for its file.
- */
-export function guessChecked(title: string, files: { code: string; n: string }[], waiting: { course_code: string; n: string }[] = []): { code: string; n: string } | null {
-  const code = [...title.matchAll(/(?<!\d)(\d{5})(?!\d)/g)].map((m) => m[1]).find((c) => files.some((f) => f.code === c));
-  const num = title.match(/ממ["״']?ן\s*(\d{2})(?!\d)/)?.[1];
-  if (code && num && Number(num) >= 11) {
-    const hit = files.filter((f) => f.code === code)[Number(num) - 11];
-    if (hit) return hit;
-  }
-  return waiting.length === 1 ? { code: waiting[0].course_code, n: waiting[0].n } : null;
 }
 
 export interface MistakeLine {
