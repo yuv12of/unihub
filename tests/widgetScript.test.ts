@@ -3,11 +3,12 @@ import { GET } from "@/app/widget.js/route";
 import { widgetLoaderSource, widgetRun, widgetScriptSource } from "@/lib/widgetScript";
 import type { WidgetPayload } from "@/lib/widget";
 import { HOUR, KEY, LONG_TITLES, MIN, NOW, ORIGIN, TIMES, TITLES, emptyPayload, longPayload, payload } from "./fixtures/widgetPayload";
-import { CODE_CACHE, DENIED_GLOBALS, DOCUMENTS, HIDDEN_GLOBALS, PAYLOAD_CACHE, colourOf, fontOf, installScriptable, nodes, texts, uninstallScriptable, urls, type FakeNode, type ScriptableOpts } from "./helpers/scriptableFake";
+import { CODE_CACHE, DENIED_GLOBALS, HIDDEN_GLOBALS, PAYLOAD_CACHE, colourOf, fontOf, installScriptable, nodes, texts, uninstallScriptable, urls, type FakeNode, type ScriptableOpts } from "./helpers/scriptableFake";
 
 const REFUSED = "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות";
 const OLD = "הנתונים לא עדכניים";
 const OFFLINE = "אין חיבור";
+const BROKEN = "משהו השתבש";
 const HIGHLIGHT = "#ffe14d";
 /** "+N" isolated left to right, so a Hebrew line does not draw it as "N+". */
 const MORE = (n: number) => `\u2066+${n}\u2069`;
@@ -37,7 +38,7 @@ describe("widget script: data", () => {
     expect(requests[0].url).toBe(`${ORIGIN}/api/widget`);
     expect(requests[0].url).not.toMatch(/[?#]/);
     expect(requests[0].headers).toEqual({ Authorization: `Bearer ${KEY}` });
-    expect(requests[0].timeoutInterval).toBe(15);
+    expect(requests[0].timeoutInterval).toBe(10);
   });
 
   it("a good answer is cached for next time", async () => {
@@ -162,7 +163,7 @@ describe("widget script: next", () => {
   });
 
   it("rest and rough days draw the state line", async () => {
-    for (const [state, stateLabel] of [["rest", "יום מנוחה"], ["off", "יום קל, בלי תוכנית"]] as const) {
+    for (const [state, stateLabel] of [["rest", "יום מנוחה"], ["off", "יום מנוחה"]] as const) {
       for (const family of ["small", "medium", "accessoryRectangular", "accessoryInline"]) {
         const { w } = await draw({ family, response: ok({ ...payload(), state, stateLabel, items: [] }) });
         expect(texts(w)).toContain(stateLabel);
@@ -687,17 +688,42 @@ describe("loader", () => {
     expect(texts(s.widget())).toContain(TITLES[1]);
   });
 
-  it("fresh code that does not evaluate, and no cache: אין חיבור, no throw", async () => {
+  it("fresh code that does not evaluate, and no cache: משהו השתבש with the error's message, never אין חיבור", async () => {
     const s = installScriptable({ family: "small", now: NOW, response: ok(), script: { status: 200, body: "module.exports.run = async function ( {" } });
     await runLoader();
     expect(s.files[CODE_CACHE]).toBeUndefined();
-    expect(texts(s.widget())).toEqual([OFFLINE]);
+    const t = texts(s.widget());
+    expect(t[0]).toBe(BROKEN);
+    expect(t[1]).toMatch(/\S/);
+    expect(t).not.toContain(OFFLINE);
+    expect(fontOf(textNode(s.widget(), t[1])!.props.font)?.size).toBe(11);
     expect(s.completed()).toBe(1);
   });
 
-  it("code without a run function, or a run that rejects: אין חיבור, no throw", async () => {
-    for (const body of ["module.exports.go = 1;", "module.exports.run = async () => { throw new Error('boom'); };"]) {
-      const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body } });
+  it("fresh and cached code that both fail to evaluate: משהו השתבש", async () => {
+    const bad = "module.exports.run = async function ( {";
+    const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body: bad }, files: { [CODE_CACHE]: bad } });
+    await runLoader();
+    expect(texts(s.widget())[0]).toBe(BROKEN);
+  });
+
+  it("code without a run function: משהו השתבש and why", async () => {
+    const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body: "module.exports.go = 1;" } });
+    await runLoader();
+    expect(texts(s.widget())).toEqual([BROKEN, expect.stringMatching(/run/)]);
+    expect(s.completed()).toBe(1);
+  });
+
+  it("a run that rejects: משהו השתבש with its message", async () => {
+    const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body: "module.exports.run = async () => { throw new Error('boom'); };" } });
+    await runLoader();
+    expect(texts(s.widget())).toEqual([BROKEN, "boom"]);
+    expect(s.completed()).toBe(1);
+  });
+
+  it("with neither network nor cache: אין חיבור", async () => {
+    for (const script of ["offline", { status: 503, body: "down" }] as const) {
+      const s = installScriptable({ family: "small", now: NOW, script });
       await runLoader();
       expect(texts(s.widget())).toEqual([OFFLINE]);
       expect(s.completed()).toBe(1);
@@ -705,27 +731,26 @@ describe("loader", () => {
     }
   });
 
-  it("with neither network nor cache: אין חיבור", async () => {
-    const s = installScriptable({ family: "small", now: NOW });
+  it("inside the Scriptable app the last resort is presented, not only set", async () => {
+    const s = installScriptable({ family: "small", inApp: true, now: NOW });
     await runLoader();
+    expect(s.presented()).toBe("presentSmall");
     expect(texts(s.widget())).toEqual([OFFLINE]);
     expect(s.completed()).toBe(1);
   });
 
-  it("falls back to importModule when new Function is refused", async () => {
-    const s = installScriptable({ family: "small", now: NOW, response: ok(), script: { status: 200, body: widgetScriptSource() } });
-    const run = new AsyncFunction(widgetLoaderSource(ORIGIN, KEY));
-    const real = globalThis.Function;
-    globalThis.Function = function () {
-      throw new EvalError("no eval here");
-    } as unknown as FunctionConstructor;
-    try {
-      await run();
-    } finally {
-      globalThis.Function = real;
-    }
-    expect(s.files[`${DOCUMENTS}/unihub-widget-code.js`]).toBe(widgetScriptSource());
-    expect(texts(s.widget())).toContain(TITLES[1]);
+  it("passes its version to run, and waits at most 8 seconds for /widget.js", async () => {
+    const body = "module.exports.run = async (c) => { const w = new ListWidget(); w.addText('loader ' + c.loader + ' ' + c.origin); Script.setWidget(w); Script.complete(); };";
+    const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body } });
+    await runLoader();
+    expect(texts(s.widget())).toEqual([`loader 1 ${ORIGIN}`]);
+    expect(s.requests[0].timeoutInterval).toBe(8);
+  });
+
+  it("has no importModule fallback and writes nothing where the user's scripts are listed", () => {
+    const src = widgetLoaderSource(ORIGIN, KEY);
+    expect(src).not.toContain("importModule");
+    expect(src).not.toContain("documentsDirectory");
   });
 });
 

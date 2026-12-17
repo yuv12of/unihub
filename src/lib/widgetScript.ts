@@ -1,9 +1,9 @@
 /**
  * /widget.js: the drawing code of Unihub's Home Screen and Lock Screen widgets, run by the iOS app Scriptable.
- * The loader the user pastes (widgetLoaderSource) downloads this, caches it, and calls run({ origin, key }).
+ * The loader the user pastes (widgetLoaderSource) downloads this, caches it, and calls run({ origin, key, loader }).
  * The script asks GET /api/widget (lib/widget.ts payload) and only draws: the server did all planning and wording.
  *
- * Only the API in .superpowers/sdd/2026-12-17-scriptable-widgets/scriptable-api.md is used; tests run this against a
+ * Only the API in docs/scriptable-api.md is used; tests run this against a
  * strict fake of it (tests/helpers/scriptableFake.ts). The types below describe Scriptable's globals and vanish at build.
  */
 import type { WidgetDeadline, WidgetExam, WidgetItem, WidgetPayload } from "@/lib/widget";
@@ -59,7 +59,8 @@ declare const Script: { setWidget(widget: SWidget): void; complete(): void };
 declare const Device: { language(): string; isPad(): boolean };
 
 /** Self-contained: serialized into /widget.js. Uses only its argument and Scriptable's globals. */
-export async function widgetRun(cfg: { origin: string; key: string }): Promise<void> {
+/** cfg.loader: the version of the pasted loader that calls run (1 is the first; older loaders do not pass it). */
+export async function widgetRun(cfg: { origin: string; key: string; loader?: number }): Promise<void> {
   type Weight = "regular" | "medium" | "semibold" | "bold";
   type Part = (s: SStack) => SText | SDate | SStack | SSpacer | SImage;
   type Ctx = { family: string; lock: boolean; note: string | null };
@@ -105,7 +106,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       try {
         const req = new (Request as unknown as new (url: string) => SRequest)(cfg.origin + "/api/widget");
         req.headers = { Authorization: "Bearer " + cfg.key };
-        req.timeoutInterval = 15;
+        req.timeoutInterval = 10;
         const body = await req.loadString();
         status = req.response.statusCode;
         if (status === 200) {
@@ -616,56 +617,84 @@ export function widgetScriptSource(): string {
   return "module.exports.run = " + widgetRun.toString() + ";";
 }
 
-/** The short script the user pastes into Scriptable: holds origin and key, keeps the newest /widget.js and runs it. */
+/**
+ * The short script the user pastes into Scriptable: holds origin and key, keeps the newest /widget.js and runs it.
+ * It is the one piece a deploy cannot repair, so it says what failed: "אין חיבור" only when /widget.js could not be
+ * fetched and no cached code exists; any other failure draws "משהו השתבש" with the error's message.
+ */
 export function widgetLoaderSource(origin: string, key: string): string {
   return `// Unihub widgets. Holds your private widget key: do not share this script.
 // Widget Parameter: next (default), today, deadlines, week, actions, board. Add "flip" if rows run the wrong way.
 const ORIGIN = ${JSON.stringify(origin)};
 const KEY = ${JSON.stringify(key)};
-const NAME = "unihub-widget-code";
+const LOADER = 1;
 const fm = FileManager.local();
-const cachePath = fm.joinPath(fm.libraryDirectory(), NAME + ".js");
-// The module in some code, or null when it does not evaluate to one with a run function.
+const cachePath = fm.joinPath(fm.libraryDirectory(), "unihub-widget-code.js");
+// The last failure, and whether it was the network (no answer from /widget.js, or not a 200).
+let error = null;
+let network = false;
+const fail = (e, isNetwork) => {
+  error = e;
+  network = !!isNetwork;
+};
+// The module in some code, or null (the reason kept) when it does not evaluate to one with a run function.
 const evaluate = (code) => {
   try {
     const m = { exports: {} };
     new Function("module", code)(m);
     if (m.exports && typeof m.exports.run === "function") return m.exports;
+    fail(new Error("/widget.js has no run function"));
   } catch (e) {
-    try {
-      fm.writeString(fm.joinPath(fm.documentsDirectory(), NAME + ".js"), code);
-      const mod = importModule(NAME);
-      if (mod && typeof mod.run === "function") return mod;
-    } catch (e2) {}
+    fail(e);
   }
   return null;
 };
 let mod = null;
 try {
   const req = new Request(ORIGIN + "/widget.js");
-  req.timeoutInterval = 15;
+  req.timeoutInterval = 8;
   const text = await req.loadString();
-  if (req.response.statusCode === 200 && text.includes("module.exports")) {
-    mod = evaluate(text);
-    if (mod) fm.writeString(cachePath, text);
+  const status = req.response.statusCode;
+  if (status === 200) mod = evaluate(text);
+  else fail(new Error("/widget.js answered " + status), true);
+  if (mod) {
+    try {
+      fm.writeString(cachePath, text);
+    } catch (e) {
+      // the fresh code still runs; the cache is only for the next time offline
+    }
   }
-} catch (e) {}
+} catch (e) {
+  fail(e, true);
+}
 if (!mod) {
   try {
     if (fm.fileExists(cachePath)) mod = evaluate(fm.readString(cachePath));
-  } catch (e) {}
+  } catch (e) {
+    fail(e);
+  }
 }
 let ran = false;
 if (mod) {
   try {
-    await mod.run({ origin: ORIGIN, key: KEY });
+    await mod.run({ origin: ORIGIN, key: KEY, loader: LOADER });
     ran = true;
-  } catch (e) {}
+  } catch (e) {
+    fail(e);
+  }
 }
 if (!ran) {
   const w = new ListWidget();
-  w.addText("אין חיבור");
-  Script.setWidget(w);
+  const title = w.addText(network ? "אין חיבור" : "משהו השתבש");
+  title.font = Font.semiboldSystemFont(15);
+  if (!network) {
+    w.addSpacer(4);
+    const m = w.addText(String((error && error.message) || error));
+    m.font = Font.systemFont(11);
+    m.lineLimit = 4;
+  }
+  if (config.runsInWidget) Script.setWidget(w);
+  else await w.presentSmall();
   Script.complete();
 }
 `;

@@ -1,6 +1,6 @@
 /**
- * A strict fake of the Scriptable API, exactly the surface in
- * .superpowers/sdd/2026-12-17-scriptable-widgets/scriptable-api.md and nothing more.
+ * A strict fake of the Scriptable API, the surface in docs/scriptable-api.md and nothing more (importModule is left
+ * out: nothing may use it since the loader dropped its fallback, so a use fails here).
  * Calling a method Scriptable does not have throws (it reads as undefined); setting a property it does not have,
  * or a property to a value of the wrong kind, throws. Everything drawn is recorded as a FakeNode tree.
  */
@@ -16,7 +16,6 @@ export const CODE_CACHE = `${LIBRARY}/unihub-widget-code.js`;
 type Kind = "color" | "font" | "number" | "string" | "boolean" | "date" | "size" | "point" | "rect" | "points" | "path" | "image" | "gradient" | "headers" | "any" | "number?";
 type Methods = Record<string, (...a: unknown[]) => unknown>;
 
-const NativeFunction = Function;
 const NativeURL = URL;
 /**
  * Node and browser globals JavaScriptCore in Scriptable does not have: hidden while the fake is installed, so code
@@ -434,16 +433,7 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
       isPad: (...a) => (check("Device.isPad", a, []), !!opts.pad),
     },
   });
-  const importModule = (...a: unknown[]) => {
-    check("importModule", a, ["string"]);
-    const path = `${DOCUMENTS}/${(a[0] as string).replace(/\.js$/, "")}.js`;
-    if (!Object.hasOwn(files, path)) throw new Error(`importModule: no module ${String(a[0])}`);
-    const m = { exports: {} };
-    new NativeFunction("module", files[path])(m);
-    return m.exports;
-  };
-
-  const globals: Record<string, unknown> = { ListWidget, Color, Font, Size, Point, Rect, Request, FileManager, DrawContext, Path, config, args, Script, Device, importModule };
+  const globals: Record<string, unknown> = { ListWidget, Color, Font, Size, Point, Rect, Request, FileManager, DrawContext, Path, config, args, Script, Device };
   for (const [k, v] of Object.entries(globals)) vi.stubGlobal(k, v);
   for (const k of HIDDEN_GLOBALS) vi.stubGlobal(k, undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
