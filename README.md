@@ -66,11 +66,13 @@ Open the site in Safari → Share → **Add to Home Screen**.
 ## Widgets (iPhone / iPad)
 Home Screen and Lock Screen widgets drawn by the free iOS app Scriptable from a private, read-only feed. In Unihub open Settings → "יומנים וחגים" → "וידג'טים לאייפון ולאייפד", create the key, copy the script into a new Scriptable script named Unihub, then add a Scriptable widget and set its Parameter (empty or unknown means `next`):
 
-- `next`: what is on now or next, with a countdown
-- `today`: the day in time order
-- `deadlines`: next assignments (days left, weight) and exams
-- `week`: hours against the weekly goal, streak
-- `actions`: log study, quick add, focus timer, flashcards due
-- `board`: iPad extra-large board of today, deadlines, week and reading
+- `next`: what is on now or next, with a countdown (small, medium, large, Lock Screen rectangle and inline)
+- `today`: the day in time order (medium, large; on small it shows `next`)
+- `deadlines`: next assignments (days left, weight) and exams (small, medium, large)
+- `week`: hours against the weekly goal, streak (small, medium, large, Lock Screen circle)
+- `actions`: log study, quick add, focus timer, flashcards due (medium; small is the focus timer only)
+- `board`: iPad extra-large board of today, deadlines, week and reading (any other size shows `today`)
+
+The Lock Screen circle always shows the week ring and the rectangle and inline always show `next`, whatever the Parameter. Any other size a widget lacks shows its nearest size.
 
 Apply migration `supabase/migrations/0051_widget_feed.sql` first (table `widget_feeds` and the `widget_feed` RPC).

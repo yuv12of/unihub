@@ -7,10 +7,10 @@ const step = "rounded bg-bg px-1.5 py-0.5 font-medium";
 
 /** Parameter, what it shows, and the sizes it comes in. */
 const PARAMS: { name: string; shows: string; sizes: string }[] = [
-  { name: "next", shows: "מה עכשיו ומה הבא, עם ספירה לאחור. זו ברירת המחדל, גם כשהשדה ריק.", sizes: "קטן, בינוני, מסך נעילה (מלבן ושורה)" },
+  { name: "next", shows: "מה עכשיו ומה הבא, עם ספירה לאחור. זו ברירת המחדל, גם כשהשדה ריק.", sizes: "קטן, בינוני, גדול, מסך נעילה (מלבן ושורה)" },
   { name: "today", shows: "היום לפי סדר השעות.", sizes: "בינוני, גדול" },
   { name: "deadlines", shows: "ההגשות הקרובות עם ימים שנותרו ומשקל, והבחינות הקרובות.", sizes: "קטן, בינוני, גדול" },
-  { name: "week", shows: "שעות שנלמדו מול היעד השבועי, ורצף. בבינוני גם שבעה עמודי ימים.", sizes: "קטן, בינוני, מסך נעילה (עיגול)" },
+  { name: "week", shows: "שעות שנלמדו מול היעד השבועי, ורצף. בבינוני גם שבעה עמודי ימים.", sizes: "קטן, בינוני, גדול, מסך נעילה (עיגול)" },
   { name: "actions", shows: "רישום לימוד, הוספה מהירה, טיימר ריכוז וכרטיסים לחזרה.", sizes: "בינוני (בקטן: טיימר הריכוז בלבד)" },
   { name: "board", shows: "היום, ההגשות, השבוע והקריאה של השבוע, יחד על מסך אחד.", sizes: "ענק, באייפד בלבד" },
 ];
@@ -37,10 +37,10 @@ export function WidgetSetup({ origin, widgetKey }: { origin: string; widgetKey: 
               באפליקציה לחצו <span className={step}>+</span> לסקריפט חדש, קראו לו <b dir="ltr">Unihub</b> והדביקו את הקוד שהעתקתם.
             </li>
             <li>
-              מסך הבית: לחיצה ארוכה על רקע ← <span className={step}>+</span> ← <b dir="ltr">Scriptable</b> ← בחרו גודל ← <b>הוספת ווידג&apos;ט</b>.
+              מסך הבית: לחיצה ארוכה על רקע ← <span className={step}>+</span> ← <b dir="ltr">Scriptable</b> ← בחרו גודל ← <b>הוספת וידג&apos;ט</b>.
             </li>
             <li>
-              לחיצה על הווידג&apos;ט ← <b>עריכת ווידג&apos;ט</b>: ב־<b dir="ltr">Script</b> בחרו <b dir="ltr">Unihub</b>, וב־<b dir="ltr">Parameter</b> אחד מהשמות שבטבלה.
+              לחיצה על הווידג&apos;ט ← <b>עריכת וידג&apos;ט</b>: ב־<b dir="ltr">Script</b> בחרו <b dir="ltr">Unihub</b>, וב־<b dir="ltr">Parameter</b> אחד מהשמות שבטבלה.
             </li>
             <li>
               מסך נעילה: לחיצה ארוכה על המסך ← <b>התאמה אישית</b> ← בחרו אזור ← <b dir="ltr">Scriptable</b>, ואז הגדרה כמו בשלב הקודם.
@@ -77,17 +77,32 @@ export function WidgetSetup({ origin, widgetKey }: { origin: string; widgetKey: 
             </table>
           </div>
           <ul className="list-disc space-y-1 ps-5 text-xs leading-relaxed text-ink-soft">
-            <li>גודל שאין לווידג&apos;ט מציג את הגודל הקרוב אליו. הרצת הסקריפט בתוך Scriptable מציגה תצוגה מקדימה.</li>
+            <li>
+              <b dir="ltr">today</b> בגודל קטן מציג את <b dir="ltr">next</b>.
+            </li>
+            <li>
+              <b dir="ltr">board</b> בכל גודל חוץ מהענק של האייפד מציג את <b dir="ltr">today</b>.
+            </li>
+            <li>
+              המלבן והשורה שבמסך הנעילה מציגים תמיד את <b dir="ltr">next</b>.
+            </li>
             <li>
               העיגול שבמסך הנעילה מציג תמיד את טבעת השבוע, בלי קשר ל־<b dir="ltr">Parameter</b>.
             </li>
+            <li>בשאר המקרים, גודל שאין לווידג&apos;ט מציג את הגודל הקרוב אליו. הרצת הסקריפט בתוך Scriptable מציגה תצוגה מקדימה.</li>
             <li>
               אם השורות נראות הפוכות (הטקסט נדבק לצד הלא נכון), הוסיפו את המילה <b dir="ltr">flip</b> ל־<b dir="ltr">Parameter</b>, למשל{" "}
               <b dir="ltr">today flip</b>.
             </li>
-            <li>לחיצה על ווידג&apos;ט פותחת את Unihub ב־Safari, ושם מתחברים פעם אחת. האפליקציה שבמסך הבית שומרת התחברות נפרדת.</li>
-            <li>מי שמחזיק בסקריפט יכול לראות את התוכנית, אז לא לשתף אותו. &quot;מפתח חדש&quot; מפסיק את הסקריפט הישן.</li>
-            <li>iOS מחליטה מתי לרענן ווידג&apos;טים, בדרך כלל כל 15 עד 30 דקות.</li>
+            <li>לחיצה על וידג&apos;ט פותחת את Unihub ב־Safari, ושם מתחברים פעם אחת. האפליקציה שבמסך הבית שומרת התחברות נפרדת.</li>
+            <li>
+              מי שמחזיק בסקריפט יכול לקרוא את כל נתוני התוכנית בחשבון: קורסים, הגשות וציונים, אירועים ביומן, שגרות והיסטוריית לימוד
+              (קריאה בלבד, בלי לשנות). אל תשתפו אותו. &quot;מפתח חדש&quot; מפסיק את הסקריפט הישן.
+            </li>
+            <li>
+              הסקריפט מוריד מאתר Unihub הזה קוד ומריץ אותו בתוך Scriptable, ולכן הדביקו רק סקריפט שהעתקתם מההגדרות של Unihub שלכם.
+            </li>
+            <li>iOS מחליטה מתי לרענן וידג&apos;טים, בדרך כלל כל 15 עד 30 דקות.</li>
             <li>שיפורים בווידג&apos;טים מגיעים לבד: הסקריפט מוריד מ־Unihub את הקוד העדכני.</li>
           </ul>
           <ActionForm action={resetWidgetKey}>
