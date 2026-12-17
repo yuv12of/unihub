@@ -48,7 +48,7 @@ export function restForFeed(feed: Pick<PrivateFeed, "prefs">) {
 }
 
 /** Plan, courses and routines from a user's feed (same result as the app shows). */
-export function buildFromFeed(feed: PrivateFeed, rest: { offDays: string[]; busy: Busy[] } = { offDays: [], busy: [] }) {
+export function buildFromFeed<F extends Omit<PrivateFeed, "mails" | "subscriptions">>(feed: F, rest: { offDays: string[]; busy: Busy[] } = { offDays: [], busy: [] }) {
   const progress: ProgressMap = Object.fromEntries(
     (feed.progress ?? [])
       .filter((p) => p.semester === semester.semester)
