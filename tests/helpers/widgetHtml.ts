@@ -35,7 +35,7 @@ export function recordDrawings() {
         const real = t[k as string];
         if (typeof k !== "string" || typeof real !== "function") return real;
         return (...x: unknown[]) => {
-          const out = (real as (...a: unknown[]) => unknown)(...x.map((v) => (v && typeof v === "object" && realOf.get(v)) || v));
+          const out = (real as (...a: unknown[]) => unknown).apply(t, x.map((v) => (v && typeof v === "object" && realOf.get(v)) || v));
           after(k, x, out);
           return out;
         };

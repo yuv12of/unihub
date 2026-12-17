@@ -21,12 +21,9 @@ const FONT = resolve("node_modules/@fontsource-variable/heebo/files");
 interface Cell { label: string; html: string; w: number; h: number; dark: boolean }
 interface Shot { family: string; param?: string; language: "he" | "en"; response?: ScriptableOpts["response"]; files?: Record<string, string> }
 
-/** As the server sends it: lib/time's range() isolates clock ranges left to right (U+2066…U+2069). */
-const served = (p: WidgetPayload): WidgetPayload => ({ ...p, items: p.items.map((i) => ({ ...i, time: `\u2066${i.time}\u2069` })) });
-
 /** Draws one widget under the fake and returns its picture in light and dark. */
 async function shoot(s: Shot): Promise<{ light: string; dark: string }> {
-  const session = installScriptable({ family: s.family, param: s.param, language: s.language, pad: s.family === "extraLarge", now: NOW, response: s.response ?? { status: 200, body: served(payload()) }, files: s.files });
+  const session = installScriptable({ family: s.family, param: s.param, language: s.language, pad: s.family === "extraLarge", now: NOW, response: s.response ?? { status: 200, body: payload() }, files: s.files });
   recordDrawings();
   try {
     await widgetRun({ origin: ORIGIN, key: KEY });
@@ -64,15 +61,15 @@ figcaption{font:11px/${LABEL}px system-ui,sans-serif;color:#333;direction:ltr;wh
 
 /** Payloads and failures of the states sheet. */
 const STATES: { name: string; response?: ScriptableOpts["response"]; files?: Record<string, string> }[] = (() => {
-  const ok = (body: WidgetPayload) => ({ status: 200, body: served(body) });
-  const cached = (atMs: number) => ({ [PAYLOAD_CACHE]: JSON.stringify({ ...served(payload()), at: new Date(atMs).toISOString() }) });
+  const ok = (body: WidgetPayload) => ({ status: 200, body });
+  const cached = (atMs: number) => ({ [PAYLOAD_CACHE]: JSON.stringify({ ...payload(), at: new Date(atMs).toISOString() }) });
   const done = payload();
   done.items = done.items.map((i) => ({ ...i, done: true }));
   return [
     { name: "empty", response: ok(emptyPayload()) },
     { name: "long", response: ok(longPayload()) },
     { name: "rest day", response: ok({ ...payload(), state: "rest", stateLabel: "יום מנוחה", items: [] }) },
-    { name: "rough day", response: ok({ ...payload(), state: "off", stateLabel: "יום קל, בלי תוכנית", items: [] }) },
+    { name: "manual day off", response: ok({ ...payload(), state: "off", stateLabel: "יום מנוחה", items: [] }) },
     { name: "refused key over cache", response: { status: 401, body: { error: "unauthorized" } }, files: cached(NOW - 10 * MIN) },
     { name: "refused key, no cache", response: { status: 401, body: { error: "unauthorized" } } },
     { name: "old data", response: "offline", files: cached(NOW - 4 * HOUR) },

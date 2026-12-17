@@ -9,7 +9,9 @@ export const HOUR = 60 * MIN;
 export const NOW = Date.UTC(2026, 11, 17, 8, 30);
 
 export const TITLES = ["☀️ שגרת בוקר", "אינפי 1 · פרק 3", "מפגש אלגברה", "רופא", "🏃 ריצה"] as const;
-export const TIMES = ["08:00–09:00", "10:00–11:30", "12:00–13:00", "14:00–14:30", "15:30–16:30"] as const;
+/** As lib/time's range() sends them: isolated left to right (U+2066…U+2069) so they read 08:00–09:00 in Hebrew text. */
+const ltr = (s: string) => `\u2066${s}\u2069`;
+export const TIMES = ["08:00–09:00", "10:00–11:30", "12:00–13:00", "14:00–14:30", "15:30–16:30"].map(ltr);
 
 export function payload(now: number = NOW): WidgetPayload {
   const span = (from: number, to: number) => ({ startMs: now + from * MIN, endMs: now + to * MIN });
@@ -70,7 +72,7 @@ export const LONG_TITLES = Array.from({ length: 15 }, (_, i) => `${i + 1}. ${LON
 export function longPayload(now: number = NOW): WidgetPayload {
   const colours = ["#2f5bd3", "#12855a", "#b5482a", "#535e75"];
   const items: WidgetItem[] = LONG_TITLES.map((title, i) => ({
-    kind: "study", title, sub: null, time: `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
+    kind: "study", title, sub: null, time: ltr(`${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`),
     startMs: now + (i - 8) * 30 * MIN, endMs: now + (i - 7) * 30 * MIN, color: colours[i % 4], done: i < 8, url: `${ORIGIN}/item/${i}`,
   }));
   return {

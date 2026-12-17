@@ -117,6 +117,7 @@ export async function resetFeed() {
   });
 }
 
+/** Creates the private widget key, or replaces it (the old Scriptable script stops working). */
 export async function resetWidgetKey() {
   return action("resetWidgetKey", async ({ supabase, userId }) => {
     must(await supabase.from("widget_feeds").delete().eq("user_id", userId));
