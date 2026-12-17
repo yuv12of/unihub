@@ -16,7 +16,9 @@ const feed = {
 };
 
 describe("loadWidget", () => {
-  beforeEach(() => rpc.mockReset());
+  beforeEach(() => {
+    rpc.mockReset();
+  });
 
   it("rejects on an RPC error (not a refused key)", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "x" } });

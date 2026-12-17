@@ -109,7 +109,6 @@ export async function getFeedToken(): Promise<string | null> {
   return data?.token ?? null;
 }
 
-
 /** The private widget key (read-only feed for the Scriptable widgets), or null if not created yet. */
 export async function getWidgetKey(): Promise<string | null> {
   if (!supabaseEnabled) return null;
@@ -117,7 +116,6 @@ export async function getWidgetKey(): Promise<string | null> {
   const { data } = await supabase.from("widget_feeds").select("token").maybeSingle();
   return data?.token ?? null;
 }
-
 
 export interface UserEvent {
   id: string;

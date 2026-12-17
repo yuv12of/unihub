@@ -34,8 +34,9 @@ describe("WidgetSetup", () => {
     expect(out).toContain("<textarea");
     for (const p of ["next", "today", "deadlines", "week", "actions", "board"]) expect(out).toContain(`>${p}<`);
     expect(out).toContain("Safari");
-    expect(out).toContain("flip");
-    expect(out).toContain("15");
+    expect(out).toContain('<b dir="ltr">today flip</b>');
+    expect(out).toContain("בדרך כלל כל 15 עד 30 דקות");
+    expect(out).toContain('העיגול שבמסך הנעילה מציג תמיד את טבעת השבוע, בלי קשר ל־<b dir="ltr">Parameter</b>.');
     expect(out).toContain("מפתח חדש (הישן יפסיק לעבוד)");
     expect(out).not.toContain("יצירת מפתח לווידג'טים");
   });

@@ -79,6 +79,9 @@ export function WidgetSetup({ origin, widgetKey }: { origin: string; widgetKey: 
           <ul className="list-disc space-y-1 ps-5 text-xs leading-relaxed text-ink-soft">
             <li>גודל שאין לווידג&apos;ט מציג את הגודל הקרוב אליו. הרצת הסקריפט בתוך Scriptable מציגה תצוגה מקדימה.</li>
             <li>
+              העיגול שבמסך הנעילה מציג תמיד את טבעת השבוע, בלי קשר ל־<b dir="ltr">Parameter</b>.
+            </li>
+            <li>
               אם השורות נראות הפוכות (הטקסט נדבק לצד הלא נכון), הוסיפו את המילה <b dir="ltr">flip</b> ל־<b dir="ltr">Parameter</b>, למשל{" "}
               <b dir="ltr">today flip</b>.
             </li>
