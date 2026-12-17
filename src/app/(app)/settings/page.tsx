@@ -10,12 +10,13 @@ import { CITIES, jewishPrefs } from "@/lib/hebcal";
 import { mailScript } from "@/lib/appsScript";
 import { CopyField, SaveButton } from "@/components/FormBits";
 import { PushSetup } from "@/components/PushSetup";
-import { getCourses, getExams, getFeedToken, getGoogleFeed, getIngestToken, getMyProfile, getOpalFeed, getPrefs, getModules } from "@/lib/userdata";
+import { getCourses, getExams, getFeedToken, getWidgetKey, getGoogleFeed, getIngestToken, getMyProfile, getOpalFeed, getPrefs, getModules } from "@/lib/userdata";
 import { LookPicker, WeeklyGoal } from "@/components/ProfileParts";
 import { SpotifyCard } from "@/components/SpotifyCard";
 import { CourseChip } from "@/components/CourseChip";
 import { Chevron } from "@/components/Icon";
 import { OpalSync } from "@/components/OpalSync";
+import { WidgetSetup } from "@/components/WidgetSetup";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { semester, themeOf } from "@/lib/semester";
 
@@ -46,7 +47,7 @@ async function Settings() {
   await connection();
   // Local design previews (UNIHUB_DEMO, no database) show the forms with their defaults.
   if (!supabaseEnabled && !process.env.UNIHUB_DEMO) return <p className="mt-8">ההגדרות זמינות אחרי התחברות.</p>;
-  const [prefs, exams, token, ingest, opal, courses, google, me] = await Promise.all([
+  const [prefs, exams, token, ingest, opal, courses, google, me, widgetKey] = await Promise.all([
     getPrefs(),
     getExams(),
     getFeedToken(),
@@ -55,6 +56,7 @@ async function Settings() {
     getCourses(),
     getGoogleFeed(),
     getMyProfile(),
+    getWidgetKey(),
   ]);
   const mods = await getModules();
   const name = me?.name ?? me?.email.split("@")[0] ?? "";
@@ -81,6 +83,7 @@ async function Settings() {
           opal: "calendars",
           google: "calendars",
           jewish: "calendars",
+          widgets: "calendars",
           mail: "connect",
           share: "connect",
           spotify: "music",
@@ -212,100 +215,103 @@ async function Settings() {
             key: "calendars",
             label: "יומנים וחגים",
             panel: (
-              <div className="grid items-start gap-6 xl:grid-cols-2">
-                <section className="panel p-5 sm:p-6" aria-labelledby="cal-title">
-                  <h2 id="cal-title" className="section-title">
-                    יומן Google, בשני הכיוונים
-                  </h2>
-                  <h3 className="mt-4 font-medium">מ־Unihub ל־Google</h3>
-                  <p className="mt-1 text-sm text-ink-soft">קישור פרטי שמכניס ליומן את ההגשות, הבחינות ומפגשי הלימוד, ומתעדכן לבד.</p>
-                  {feedUrl ? (
-                    <div className="mt-4 space-y-4">
-                      <CopyField value={feedUrl} />
-                      <ol className="list-decimal space-y-1 ps-5 text-sm leading-relaxed">
-                        <li>העתיקו את הקישור.</li>
-                        <li>
-                          ביומן Google במחשב: <b>הגדרות</b> ← <b>הוספת יומן</b> ← <b>מכתובת URL</b>.
-                        </li>
-                        <li>
-                          הדביקו ולחצו <b>הוספת יומן</b>. היומן יופיע בשם Unihub גם בטלפון.
-                        </li>
-                      </ol>
-                      <p className="text-xs text-ink-soft">
-                        Google מרענן יומנים כאלה פעם בכמה שעות, אז שינוי באפליקציה מגיע ליומן באיחור קטן. מי שמחזיק בקישור יכול לראות את התוכנית, אז
-                        לא לשתף אותו.
-                      </p>
-                      <ActionForm action={resetFeed}>
-                        <button className="text-sm text-ink-soft underline underline-offset-4 decoration-rule hover:text-ink">
-                          יצירת קישור חדש (הקישור הישן יפסיק לעבוד)
-                        </button>
+              <div className="space-y-6">
+                <div className="grid items-start gap-6 xl:grid-cols-2">
+                  <section className="panel p-5 sm:p-6" aria-labelledby="cal-title">
+                    <h2 id="cal-title" className="section-title">
+                      יומן Google, בשני הכיוונים
+                    </h2>
+                    <h3 className="mt-4 font-medium">מ־Unihub ל־Google</h3>
+                    <p className="mt-1 text-sm text-ink-soft">קישור פרטי שמכניס ליומן את ההגשות, הבחינות ומפגשי הלימוד, ומתעדכן לבד.</p>
+                    {feedUrl ? (
+                      <div className="mt-4 space-y-4">
+                        <CopyField value={feedUrl} />
+                        <ol className="list-decimal space-y-1 ps-5 text-sm leading-relaxed">
+                          <li>העתיקו את הקישור.</li>
+                          <li>
+                            ביומן Google במחשב: <b>הגדרות</b> ← <b>הוספת יומן</b> ← <b>מכתובת URL</b>.
+                          </li>
+                          <li>
+                            הדביקו ולחצו <b>הוספת יומן</b>. היומן יופיע בשם Unihub גם בטלפון.
+                          </li>
+                        </ol>
+                        <p className="text-xs text-ink-soft">
+                          Google מרענן יומנים כאלה פעם בכמה שעות, אז שינוי באפליקציה מגיע ליומן באיחור קטן. מי שמחזיק בקישור יכול לראות את התוכנית, אז
+                          לא לשתף אותו.
+                        </p>
+                        <ActionForm action={resetFeed}>
+                          <button className="text-sm text-ink-soft underline underline-offset-4 decoration-rule hover:text-ink">
+                            יצירת קישור חדש (הקישור הישן יפסיק לעבוד)
+                          </button>
+                        </ActionForm>
+                      </div>
+                    ) : (
+                      <ActionForm action={resetFeed} className="mt-4">
+                        <SaveButton done="הקישור מוכן">יצירת קישור ליומן</SaveButton>
                       </ActionForm>
-                    </div>
-                  ) : (
-                    <ActionForm action={resetFeed} className="mt-4">
-                      <SaveButton done="הקישור מוכן">יצירת קישור ליומן</SaveButton>
-                    </ActionForm>
-                  )}
-                  <h3 id="google" className="mt-6 scroll-mt-24 border-t border-rule pt-5 font-medium">
-                    מ־Google ל־Unihub
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-soft">
-                    אירועים מהיומן שלכם (עבודה, תורים, משפחה) נכנסים ללוח ולתוכנית, והתוכנית לא משבצת לימוד עליהם. אירועים של יום שלם ואירועים
-                    שמסומנים &quot;פנוי&quot; רק מוצגים.
-                  </p>
-                  <GoogleCalImport feed={google} />
-                </section>
-                <div className="space-y-6">
-                  <section id="opal" className="panel scroll-mt-24 p-5 sm:p-6" aria-labelledby="opal-title">
-                    <h2 id="opal-title" className="section-title">
-                      לוח השנה של אופל
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-                      מפגשים, מטלות ואירועים שהמרצים מפרסמים באתרי הקורסים נכנסים ל־Unihub לבד, כל שעה. הקישור של אופל מאפשר רק לקרוא את לוח השנה, בלי
-                      סיסמה, ואפשר לבטל אותו באופל בכל רגע.
+                    )}
+                    <h3 id="google" className="mt-6 scroll-mt-24 border-t border-rule pt-5 font-medium">
+                      מ־Google ל־Unihub
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-soft">
+                      אירועים מהיומן שלכם (עבודה, תורים, משפחה) נכנסים ללוח ולתוכנית, והתוכנית לא משבצת לימוד עליהם. אירועים של יום שלם ואירועים
+                      שמסומנים &quot;פנוי&quot; רק מוצגים.
                     </p>
-                    <OpalSync feed={opal} />
+                    <GoogleCalImport feed={google} />
                   </section>
-                  <section id="jewish" className="panel scroll-mt-24 p-5 sm:p-6" aria-labelledby="jewish-title">
-                    <h2 id="jewish-title" className="section-title">
-                      חגים ושבת
-                    </h2>
-                    <p className="mt-1 text-sm text-ink-soft">חגים וראשי חודשים, ולמי שרוצה גם זמני כניסת ויציאת שבת, לפי Hebcal.</p>
-                    <ActionForm action={saveJewish} className="mt-4 space-y-4">
-                      <label className="flex items-start gap-3">
-                        <input type="checkbox" name="show" defaultChecked={jp.show} className="mt-1 size-4" />
-                        <span>להציג חגים וראשי חודשים בלוח ובמסך היום</span>
-                      </label>
-                      <label className="flex items-start gap-3">
-                        <input type="checkbox" name="times" defaultChecked={jp.times} className="mt-1 size-4" />
-                        <span>
-                          להציג גם זמני שבת
-                          <span className="block text-sm text-ink-soft">הדלקת נרות, הבדלה ופרשת השבוע.</span>
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-3">
-                        <input type="checkbox" name="rest" defaultChecked={jp.rest} className="mt-1 size-4" />
-                        <span>
-                          מצב שבת
-                          <span className="block text-sm text-ink-soft">
-                            בשבת ובחג אין מפגשי לימוד, אין תזכורות והרצפים נשמרים. בערב שבת וחג לא משובץ לימוד מחצי שעה לפני הדלקת נרות.
+                  <div className="space-y-6">
+                    <section id="opal" className="panel scroll-mt-24 p-5 sm:p-6" aria-labelledby="opal-title">
+                      <h2 id="opal-title" className="section-title">
+                        לוח השנה של אופל
+                      </h2>
+                      <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+                        מפגשים, מטלות ואירועים שהמרצים מפרסמים באתרי הקורסים נכנסים ל־Unihub לבד, כל שעה. הקישור של אופל מאפשר רק לקרוא את לוח השנה, בלי
+                        סיסמה, ואפשר לבטל אותו באופל בכל רגע.
+                      </p>
+                      <OpalSync feed={opal} />
+                    </section>
+                    <section id="jewish" className="panel scroll-mt-24 p-5 sm:p-6" aria-labelledby="jewish-title">
+                      <h2 id="jewish-title" className="section-title">
+                        חגים ושבת
+                      </h2>
+                      <p className="mt-1 text-sm text-ink-soft">חגים וראשי חודשים, ולמי שרוצה גם זמני כניסת ויציאת שבת, לפי Hebcal.</p>
+                      <ActionForm action={saveJewish} className="mt-4 space-y-4">
+                        <label className="flex items-start gap-3">
+                          <input type="checkbox" name="show" defaultChecked={jp.show} className="mt-1 size-4" />
+                          <span>להציג חגים וראשי חודשים בלוח ובמסך היום</span>
+                        </label>
+                        <label className="flex items-start gap-3">
+                          <input type="checkbox" name="times" defaultChecked={jp.times} className="mt-1 size-4" />
+                          <span>
+                            להציג גם זמני שבת
+                            <span className="block text-sm text-ink-soft">הדלקת נרות, הבדלה ופרשת השבוע.</span>
                           </span>
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-3">
-                        עיר לזמני השבת
-                        <select name="city" defaultValue={jp.city} className={field}>
-                          {CITIES.map((c) => (
-                            <option key={c.key} value={c.key}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <SaveButton />
-                    </ActionForm>
-                  </section>
+                        </label>
+                        <label className="flex items-start gap-3">
+                          <input type="checkbox" name="rest" defaultChecked={jp.rest} className="mt-1 size-4" />
+                          <span>
+                            מצב שבת
+                            <span className="block text-sm text-ink-soft">
+                              בשבת ובחג אין מפגשי לימוד, אין תזכורות והרצפים נשמרים. בערב שבת וחג לא משובץ לימוד מחצי שעה לפני הדלקת נרות.
+                            </span>
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-3">
+                          עיר לזמני השבת
+                          <select name="city" defaultValue={jp.city} className={field}>
+                            {CITIES.map((c) => (
+                              <option key={c.key} value={c.key}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <SaveButton />
+                      </ActionForm>
+                    </section>
+                  </div>
                 </div>
+                <WidgetSetup origin={origin} widgetKey={widgetKey} />
               </div>
             ),
           },
