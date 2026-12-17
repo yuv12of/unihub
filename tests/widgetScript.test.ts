@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/widget.js/route";
 import { widgetLoaderSource, widgetRun, widgetScriptSource } from "@/lib/widgetScript";
 import type { WidgetPayload } from "@/lib/widget";
@@ -367,9 +367,29 @@ describe("widget script: deadlines", () => {
     }
   });
 
+  it("deadlines, small: the title column takes all the free space (no second flexible spacer)", async () => {
+    const { w } = await draw({ family: "small", param: "deadlines", language: "he" });
+    const r = rowOf(w, "ממ״ן 11");
+    const titleRow = nodes(w).find((n) => n.type === "stack" && n.children.some((c) => c.type === "stack" && c.children.includes(r)))!;
+    expect(titleRow.children.map((c) => (c.type === "spacer" ? `spacer:${c.props.length}` : c.type))).toEqual(["stack", "spacer:8", "stack"]);
+  });
+
+  it("deadlines show their weight and exams their moed", async () => {
+    const p = payload();
+    const { w } = await draw({ family: "medium", param: "deadlines", language: "he", response: ok({ ...p, deadlines: p.deadlines.slice(0, 2) }) });
+    for (const d of p.deadlines.slice(0, 2)) expect(texts(rowOf(w, d.label))).toContain(`משקל ${d.weight}`);
+    expect(texts(rowOf(w, "בחינה"))).toEqual(["בחינה", "אינפי", "מועד א", "בעוד 40 ימים"]);
+    const r = rowOf(w, "ממ״ן 11").children.map((c) => (c.type === "spacer" ? `spacer:${c.props.length}` : c.text ?? c.type));
+    expect(r.slice(-4)).toEqual(["spacer:null", "משקל 3", "spacer:8", "stack"]);
+    uninstallScriptable();
+    const small = await draw({ family: "small", param: "deadlines" });
+    expect(texts(small.w)).toContain("אינפי · משקל 3");
+    expect(textNode(small.w, "אינפי · משקל 3")!.props.lineLimit).toBe(1);
+  });
+
   it("deadlines, small: the soonest and the count of the rest", async () => {
     const { w } = await draw({ family: "small", param: "deadlines" });
-    expect(texts(w)).toEqual(expect.arrayContaining(["הגשות", "ממ״ן 11", "אינפי", "בעוד יומיים", "+2"]));
+    expect(texts(w)).toEqual(expect.arrayContaining(["הגשות", "ממ״ן 11", "אינפי · משקל 3", "בעוד יומיים", "+2"]));
     expect(texts(w)).not.toContain("ממ״ן 12");
     expect(w.url).toBe(payload().deadlines[0].url);
   });
@@ -399,7 +419,7 @@ describe("widget script: deadlines", () => {
     const exams = { ...emptyPayload(), exams: payload().exams };
     for (const family of ["small", "medium"]) {
       const { w } = await draw({ family, param: "deadlines", response: ok(exams) });
-      expect(texts(w), family).toEqual(expect.arrayContaining(["בחינה", "אינפי", "בעוד 40 ימים"]));
+      expect(texts(w), family).toEqual(expect.arrayContaining(["בחינה", family === "small" ? "אינפי · מועד א" : "אינפי", "בעוד 40 ימים"]));
       expect(texts(w), family).not.toContain("אין הגשות קרובות");
       if (family === "small") expect(w.url).toBe(`${ORIGIN}/courses/20474`);
       uninstallScriptable();
@@ -447,6 +467,44 @@ describe("widget script: week", () => {
     expect(h[3]).toBe(Math.max(...h));
     expect(h[0]).toBeLessThan(h[1]);
     expect(texts(w)).toEqual(expect.arrayContaining(["השבוע", "10.3", "רצף 4 ימים", "א", "ש"]));
+  });
+
+  /** Records the strings the script draws into images, passing every call on to the strict fake. */
+  const spyDrawText = (drawn: string[]) => {
+    const Real = (globalThis as unknown as { DrawContext: new () => object }).DrawContext;
+    vi.stubGlobal("DrawContext", new Proxy(Real, {
+      construct(t, a) {
+        const dc = Reflect.construct(t, a) as Record<string, (...x: unknown[]) => unknown>;
+        return new Proxy(dc, {
+          get: (o, k) => (k === "drawTextInRect" ? (txt: string, r: unknown) => (drawn.push(txt), o.drawTextInRect(txt, r)) : o[k as string]),
+          set: (o, k, v) => ((o[k as string] = v), true),
+        });
+      },
+    }));
+  };
+
+  it("every Parameter on the Lock Screen circle draws the week ring", async () => {
+    const ring = await tree({ family: "accessoryCircular", param: "week" });
+    for (const param of ["next", "today", "deadlines", "actions", "board", undefined, "nonsense"]) {
+      expect(await tree({ family: "accessoryCircular", param }), String(param)).toBe(ring);
+    }
+  });
+
+  it("week circle with a refused key: the ring with ! in the centre", async () => {
+    const drawn: string[] = [];
+    const s = installScriptable({ family: "accessoryCircular", param: "next", now: NOW, response: { status: 401, body: { error: "unauthorized" } }, files: cached(NOW - 10 * MIN) });
+    spyDrawText(drawn);
+    await widgetRun({ origin: ORIGIN, key: KEY });
+    const w = s.widget();
+    expect(drawn).toEqual(["!"]);
+    expect(nodes(w).filter((n) => n.type === "image")).toHaveLength(1);
+    expect(w.url).toBe(`${ORIGIN}/`);
+    uninstallScriptable();
+    drawn.length = 0;
+    installScriptable({ family: "accessoryCircular", param: "week", now: NOW, response: ok() });
+    spyDrawText(drawn);
+    await widgetRun({ origin: ORIGIN, key: KEY });
+    expect(drawn).toEqual(["10.3"]);
   });
 
   it("week, Lock Screen circle: a drawn ring on the accessory background", async () => {

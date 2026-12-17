@@ -6,7 +6,7 @@
  * Only the API in .superpowers/sdd/2026-12-17-scriptable-widgets/scriptable-api.md is used; tests run this against a
  * strict fake of it (tests/helpers/scriptableFake.ts). The types below describe Scriptable's globals and vanish at build.
  */
-import type { WidgetItem, WidgetPayload } from "@/lib/widget";
+import type { WidgetDeadline, WidgetExam, WidgetItem, WidgetPayload } from "@/lib/widget";
 
 interface SColor { readonly hex: string }
 type SFont = object;
@@ -70,7 +70,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     now: "עכשיו", next: "הבא", done: "סיימת להיום", empty: "אין תוכנית להיום", old: "הנתונים לא עדכניים",
     refused: "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות", refusedShort: "המפתח הוחלף", offline: "אין חיבור", broken: "משהו השתבש",
     today: "היום", deadlines: "הגשות", week: "השבוע", streak: "רצף N ימים", noDeadlines: "אין הגשות קרובות", exam: "בחינה",
-    reading: "לקריאה השבוע", outOf: "מתוך", hours: "ש׳", tick: "✓",
+    reading: "לקריאה השבוע", outOf: "מתוך", hours: "ש׳", tick: "✓", weight: "משקל", moed: "מועד",
     log: "רישום לימוד", add: "הוספה מהירה", focus: "טיימר ריכוז", cards: "כרטיסים",
   };
   const inWidget = config.runsInWidget;
@@ -320,18 +320,20 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
 
     // ---- deadlines ----
     const when = (str: string, urgent: boolean): Part => (urgent ? pill(str, 13) : meta(str));
+    /** A deadline or an exam as one kind of row: extra is "משקל N" or "מועד X". */
+    const deadlineFace = (x: WidgetDeadline) => ({ title: x.label, course: x.course, extra: COPY.weight + " " + x.weight, color: x.color, when: x.when, urgent: x.urgent, url: x.url });
+    const examFace = (x: WidgetExam) => ({ title: COPY.exam, course: x.course, extra: COPY.moed + " " + x.moed, color: x.color, when: x.when, urgent: false, url: x.url });
     /** Up to cap deadlines, then exams: the given number, or (fill) as many as leave room. */
     const deadlinesSection = (c: SContainer, d: WidgetPayload, cap: number, exams: number | "fill") => {
       const ds = d.deadlines.slice(0, cap);
       const ex = d.exams.slice(0, exams === "fill" ? cap - ds.length : exams);
       header(c, COPY.deadlines, null, more(d.deadlines.length - ds.length));
       if (!ds.length && !ex.length) return line(c, text(COPY.noDeadlines, 15, { weight: "semibold" }));
-      const list = [
-        ...ds.map((x) => ({ title: x.label, course: x.course, color: x.color, when: x.when, urgent: x.urgent, url: x.url })),
-        ...ex.map((x) => ({ title: COPY.exam, course: x.course, color: x.color, when: x.when, urgent: false, url: x.url })),
-      ];
+      const list = [...ds.map(deadlineFace), ...ex.map(examFace)];
       rows(c, list, (x) => {
-        const r = row(c, [bar(x.color, 16), gap(6), text(x.title, 15, { weight: "medium" }), gap(6), meta(x.course), gap(null), when(x.when, x.urgent)]);
+        const r = row(c, [
+          bar(x.color, 16), gap(6), text(x.title, 15, { weight: "medium" }), gap(6), meta(x.course), gap(null), meta(x.extra), gap(8), when(x.when, x.urgent),
+        ]);
         r.url = x.url;
       });
     };
@@ -340,8 +342,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       const dl = d.deadlines[0];
       const ex = d.exams[0];
       header(w, COPY.deadlines, null, more(d.deadlines.length - 1));
-      const x = dl ? { title: dl.label, course: dl.course, color: dl.color, when: dl.when, urgent: dl.urgent, url: dl.url }
-        : ex ? { title: COPY.exam, course: ex.course, color: ex.color, when: ex.when, urgent: false, url: ex.url } : null;
+      const x = dl ? deadlineFace(dl) : ex ? examFace(ex) : null;
       if (!x) {
         line(w, text(COPY.noDeadlines, 15, { weight: "semibold", lines: 2 }));
         return void w.addSpacer(null);
@@ -350,8 +351,8 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       w.addSpacer(null);
       row(w, [bar(x.color, 38), gap(8), col((c) => {
         line(c, text(x.title, 17, { weight: "semibold" }));
-        line(c, meta(x.course));
-      }), gap(null)]);
+        line(c, meta(x.course + " · " + x.extra));
+      })]);
       w.addSpacer(8);
       line(w, x.urgent ? pill(x.when, 13) : text(x.when, 15, { weight: "semibold" }));
       w.addSpacer(null);
@@ -407,11 +408,12 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       w.url = d.links.app;
       header(w, COPY.week, null, streakOf(d));
       w.addSpacer(null);
-      row(w, [col((c) => weekNumbers(c, d, 110)), gap(null), col((c) => dayBars(c, d, 48))]).bottomAlignContent();
+      // the numbers column is flexible (its lines end in spacers): it takes the free space, the bars sit at the end
+      row(w, [col((c) => weekNumbers(c, d, 110)), gap(12), col((c) => dayBars(c, d, 48))]).bottomAlignContent();
       w.addSpacer(null);
     };
     /** Lock Screen circle: a white ring drawn on a transparent image (iOS tints it), the hours inside. */
-    const weekCircle: Renderer = (w, d) => {
+    const weekCircle: Renderer = (w, d, ctx) => {
       w.addAccessoryWidgetBackground = true;
       w.url = d.links.app;
       const S = 60;
@@ -444,7 +446,8 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       dc.setFont(font(17, "bold"));
       dc.setTextColor(Color.white());
       dc.setTextAlignedCenter();
-      dc.drawTextInRect(hours(d.week.done), new Rect(0, S / 2 - 11, S, 22));
+      // a refused key: the ring of the last good data, "!" in the centre
+      dc.drawTextInRect(ctx.note === COPY.refused ? "!" : hours(d.week.done), new Rect(0, S / 2 - 11, S, 22));
       const img = w.addImage(dc.getImage());
       img.imageSize = new Size(S, S);
       img.centerAlignImage();
@@ -518,11 +521,12 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       accessoryCircular: ["accessoryInline", "accessoryRectangular"],
     };
     // Whole widgets that hand a size to another: the board fills only an iPad's extra large, today is too long for
-    // small, and on the Lock Screen only the week circle has a face of its own.
+    // small; on the Lock Screen the circle is always the week ring (no title fits it), the other sizes are next.
     let chosen = WIDGETS[name] ? name : "next";
     if (chosen === "board" && family !== "extraLarge") chosen = "today";
     if (chosen === "today" && family === "small") chosen = "next";
-    if (lock && !(chosen === "week" && family === "accessoryCircular")) chosen = "next";
+    if (family === "accessoryCircular") chosen = "week";
+    else if (lock) chosen = "next";
     const set = WIDGETS[chosen];
     const sizes = [family].concat(NEAREST[family] || []);
     const render = sizes.map((f) => set[f]).find(Boolean) || set[Object.keys(set)[0]];
