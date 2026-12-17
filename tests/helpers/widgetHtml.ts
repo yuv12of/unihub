@@ -15,7 +15,7 @@ export const FAMILY_SIZE: Record<string, { w: number; h: number }> = {
 };
 
 /** What the script drew into one DrawContext image: enough to draw the Lock Screen ring again as SVG. */
-interface Drawing { size: number; ellipses: { x: number; y: number; w: number; h: number; colour: string; alpha: number; lw: number }[]; paths: { points: [number, number][]; colour: string; alpha: number; lw: number }[]; texts: { text: string; size: number }[] }
+interface Drawing { size: number; ellipses: { x: number; y: number; w: number; h: number; colour: string; alpha: number; lw: number }[]; paths: { points: [number, number][]; colour: string; alpha: number; lw: number }[]; texts: { text: string; size: number; alpha: number }[] }
 const drawings = new WeakMap<object, Drawing>();
 
 /**
@@ -65,18 +65,20 @@ export function recordDrawings() {
       let stroke = { colour: "#ffffff", alpha: 1 };
       let lw = 1;
       let font = 17;
+      let textAlpha = 1;
       let pending: [number, number][] = [];
       return tap(Reflect.construct(t, a) as object, (k, x, out) => {
         if (k === "setStrokeColor") stroke = { colour: colourOf(x[0])!.light, alpha: (x[0] as { alpha: number }).alpha };
         if (k === "setLineWidth") lw = x[0] as number;
         if (k === "setFont") font = fontOf(x[0])!.size;
+        if (k === "setTextColor") textAlpha = (x[0] as { alpha: number }).alpha;
         if (k === "strokeEllipse") {
           const r = x[0] as { x: number; y: number; width: number; height: number };
           d.ellipses.push({ x: r.x, y: r.y, w: r.width, h: r.height, ...stroke, lw });
         }
         if (k === "addPath") pending = pathPoints.get(x[0] as object) ?? [];
         if (k === "strokePath") d.paths.push({ points: pending, ...stroke, lw });
-        if (k === "drawTextInRect") d.texts.push({ text: x[0] as string, size: font });
+        if (k === "drawTextInRect") d.texts.push({ text: x[0] as string, size: font, alpha: textAlpha });
         if (k === "getImage") drawings.set(out as object, d);
       }, (k, v) => {
         if (k === "size") d.size = (v as { width: number }).width;
@@ -126,7 +128,7 @@ function ringSvg(d: Drawing | undefined, w: number, h: number) {
   if (!d) return `<svg width="${w}" height="${h}" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="6"/></svg>`;
   const parts = d.ellipses.map((e) => `<ellipse cx="${e.x + e.w / 2}" cy="${e.y + e.h / 2}" rx="${e.w / 2}" ry="${e.h / 2}" fill="none" stroke="${e.colour}" stroke-opacity="${e.alpha}" stroke-width="${e.lw}"/>`);
   for (const p of d.paths) parts.push(`<polyline points="${p.points.map((q) => q.join(",")).join(" ")}" fill="none" stroke="${p.colour}" stroke-opacity="${p.alpha}" stroke-width="${p.lw}" stroke-linecap="round"/>`);
-  for (const t of d.texts) parts.push(`<text x="${d.size / 2}" y="${d.size / 2}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="${t.size}" font-weight="700">${esc(t.text)}</text>`);
+  for (const t of d.texts) parts.push(`<text x="${d.size / 2}" y="${d.size / 2}" text-anchor="middle" dominant-baseline="central" fill="#fff" fill-opacity="${t.alpha}" font-size="${t.size}" font-weight="700">${esc(t.text)}</text>`);
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${d.size} ${d.size}">${parts.join("")}</svg>`;
 }
 

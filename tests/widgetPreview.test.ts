@@ -127,6 +127,34 @@ describe.skipIf(!OUT)("widget pictures", () => {
       save(`states-${i / 2 + 1}`, sheet(`states (Hebrew device, light): ${STATES.slice(i, i + 2).map((s) => s.name).join(", ")}`, rows));
     }
 
+    // three compact contact sheets for the owner (Hebrew device), photographed about 1400 px wide: owner-*.png
+    const he = async (param: string, family: string) => shoot({ family, param, language: "he" });
+    const name = (param: string, family: string) => `${param} · ${family.replace("accessory", "lock ")}`;
+    const pairs = async (dark: boolean) => {
+      const rows: Cell[][] = [];
+      for (let i = 0; i < PARAMS.length; i += 2) {
+        const row: Cell[] = [];
+        for (const param of PARAMS.slice(i, i + 2)) {
+          for (const family of ["small", "medium"]) {
+            const pic = await he(param, family);
+            row.push(cell(name(param, family), family, dark ? pic.dark : pic.light, dark));
+          }
+        }
+        rows.push(row);
+      }
+      return rows;
+    };
+    save("owner-1-iphone-light", sheet("Unihub widgets · iPhone, Hebrew, light", await pairs(false)));
+    const lockRow: Cell[] = [];
+    for (const [param, family] of [["next", "accessoryRectangular"], ["week", "accessoryCircular"], ["next", "accessoryInline"]]) {
+      lockRow.push(cell(name(param, family), family, (await he(param, family)).light, true));
+    }
+    save("owner-2-iphone-dark-lock", sheet("Unihub widgets · iPhone, Hebrew, dark, and the Lock Screen", [...(await pairs(true)), lockRow]));
+    const large: Cell[] = [];
+    for (const param of ["today", "deadlines", "week"]) large.push(cell(name(param, "large"), "large", (await he(param, "large")).light, false));
+    const board = await he("board", "extraLarge");
+    save("owner-3-large-ipad", sheet("Unihub widgets · large (iPhone) and the iPad board, Hebrew", [large, [cell("board · extraLarge light", "extraLarge", board.light, false), cell("board · extraLarge dark", "extraLarge", board.dark, true)]]));
+
     writeFileSync(join(out, "index.html"), page(all.join("<hr>")));
     writeFileSync(join(out, "sheets.json"), JSON.stringify(sheets, null, 2));
   }, 120_000);
