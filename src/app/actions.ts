@@ -117,6 +117,16 @@ export async function resetFeed() {
   });
 }
 
+/** Creates the private widget key, or replaces it (the old Scriptable script stops working). */
+export async function resetWidgetKey() {
+  return action("resetWidgetKey", async ({ supabase, userId }) => {
+    must(await supabase.from("widget_feeds").delete().eq("user_id", userId));
+    const { error } = await supabase.from("widget_feeds").insert({ user_id: userId });
+    if (error) throw new Error(error.message);
+    refresh();
+  });
+}
+
 /** minutes: how long was actually studied (credited by the planner so the remaining work shrinks). */
 export async function setSessionStatus(key: string, status: "done" | "skipped" | null, minutes?: number) {
   return action("setSessionStatus", async ({ supabase, userId }) => {

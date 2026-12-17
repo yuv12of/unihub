@@ -134,3 +134,20 @@ export const events: Ev[] = [
   E("2026-11-10", "18:00", "21:00", "tutorial"),
   E("2026-11-16", "18:00", "20:00", "tutorial"),
 ];
+
+/** The same three courses as raw course rows (what the private feed carries). */
+export const courseRows = (
+  [
+    ["20109", "Linear Algebra 1", "blue", "Algebra"],
+    ["20474", "Calculus 1", "green", "Calculus"],
+    ["20407", "Data Structures", "purple", "DS"],
+  ] as const
+).map(([code, name, color, short]) => ({
+  code,
+  name,
+  color,
+  short,
+  min_weight: 10,
+  max_weight: 20,
+  assignments: asg.filter((a) => a[0] === code).map(([, n, type, weight, due]) => ({ n, type, weight, due })),
+}));
