@@ -43,3 +43,47 @@ export function payload(now: number = NOW): WidgetPayload {
     links: { app: `${ORIGIN}/`, focus: `${ORIGIN}/?focus=1`, log: `${ORIGIN}/?log=1`, add: `${ORIGIN}/?add=1`, study: `${ORIGIN}/study`, calendar: `${ORIGIN}/semester` },
   };
 }
+
+const DAY_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
+
+/** A normal day with nothing in it: no items, deadlines, exams or reading, no weekly goal, nothing counted. */
+export function emptyPayload(now: number = NOW): WidgetPayload {
+  return {
+    ...payload(now),
+    items: [],
+    deadlines: [],
+    exams: [],
+    week: { goal: null, done: 0, planned: 0, streak: 0, days: DAY_LETTERS.map((letter, i) => ({ letter, minutes: 0, today: i === 4 })) },
+    counts: { cards: 0, updates: 0 },
+    reading: [],
+  };
+}
+
+const LONG = "סיכום מורחב של ההרצאה על אלגוריתמים, מבני נתונים וסיבוכיות חישובית";
+/** 15 titles of exactly 60 characters. */
+export const LONG_TITLES = Array.from({ length: 15 }, (_, i) => `${i + 1}. ${LONG}`.slice(0, 60));
+
+/**
+ * A long day: 15 half-hour items from 4 hours ago (the first 8 done, the 9th on now), 60-character titles;
+ * 6 deadlines (the first two urgent), 2 exams, 4 reading rows.
+ */
+export function longPayload(now: number = NOW): WidgetPayload {
+  const colours = ["#2f5bd3", "#12855a", "#b5482a", "#535e75"];
+  const items: WidgetItem[] = LONG_TITLES.map((title, i) => ({
+    kind: "study", title, sub: null, time: `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
+    startMs: now + (i - 8) * 30 * MIN, endMs: now + (i - 7) * 30 * MIN, color: colours[i % 4], done: i < 8, url: `${ORIGIN}/item/${i}`,
+  }));
+  return {
+    ...payload(now),
+    items,
+    deadlines: [1, 2, 5, 9, 14, 20].map((daysLeft, i) => ({
+      label: `ממ״ן ${11 + i} בקורס מבוא למדעי המחשב`, course: "מבוא למדמ״ח", color: colours[i % 4], daysLeft, when: `בעוד ${daysLeft} ימים`,
+      weight: 3, urgent: daysLeft <= 2, url: `${ORIGIN}/courses/20441/assignment/${11 + i}`,
+    })),
+    exams: [
+      { course: "מבוא למדמ״ח", color: "#2f5bd3", moed: "א", daysLeft: 30, when: "בעוד 30 ימים", url: `${ORIGIN}/courses/20441` },
+      { course: "אלגברה לינארית", color: "#12855a", moed: "א", daysLeft: 44, when: "בעוד 44 ימים", url: `${ORIGIN}/courses/20109` },
+    ],
+    reading: [1, 2, 3, 4].map((n) => ({ course: `קורס ${n}`, color: colours[n % 4], label: `שבוע 8: פרקים ${n}–${n + 2} בספר הלימוד המרכזי של הקורס`, url: `${ORIGIN}/courses/${n}` })),
+  };
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/widget.js/route";
 import { widgetLoaderSource, widgetRun, widgetScriptSource } from "@/lib/widgetScript";
 import type { WidgetPayload } from "@/lib/widget";
-import { HOUR, KEY, MIN, NOW, ORIGIN, TIMES, TITLES, payload } from "./fixtures/widgetPayload";
+import { HOUR, KEY, LONG_TITLES, MIN, NOW, ORIGIN, TIMES, TITLES, emptyPayload, longPayload, payload } from "./fixtures/widgetPayload";
 import { CODE_CACHE, DENIED_GLOBALS, DOCUMENTS, HIDDEN_GLOBALS, PAYLOAD_CACHE, colourOf, fontOf, installScriptable, nodes, texts, uninstallScriptable, urls, type FakeNode, type ScriptableOpts } from "./helpers/scriptableFake";
 
 const REFUSED = "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות";
@@ -246,6 +246,275 @@ describe("widget script: next", () => {
     uninstallScriptable();
     const b = await draw({ response: ok(payload(NOW + 5 * MIN + 150 * MIN)) });
     expect((b.w.props.refreshAfterDate as Date).getTime()).toBe(NOW + 5 * MIN);
+  });
+});
+
+const FAMILIES = ["small", "medium", "large", "extraLarge", "accessoryRectangular", "accessoryCircular", "accessoryInline"];
+const PARAMS = ["next", "today", "deadlines", "week", "actions", "board", undefined, "nonsense", "week flip"];
+const TYPE_SCALE = [11, 13, 15, 17, 20, 28, 34];
+const INK = { light: "#16213a", dark: "#e6ebf5" };
+const SOFT = { light: "#535e75", dark: "#a3aec5" };
+const RULE = { light: "#e2e7ef", dark: "#232e46" };
+const restPayload = () => ({ ...payload(), state: "rest" as const, stateLabel: "יום מנוחה", items: [] });
+const lit = (w: FakeNode) => nodes(w).filter((n) => colourOf(n.props.backgroundColor)?.light === HIGHLIGHT);
+const sizeOf = (n: FakeNode) => n.props.size as { width: number; height: number } | undefined;
+/** Rows of a list: stacks that start (or end) with a 3-pt colour bar. */
+const listRows = (w: FakeNode) => nodes(w).filter((n) => n.type === "stack" && n.children.some((c) => c.type === "stack" && sizeOf(c)?.width === 3));
+const tree = async (opts: Opts) => {
+  const { w } = await draw(opts);
+  const out = JSON.stringify(w);
+  uninstallScriptable();
+  return out;
+};
+
+describe("widget script: every widget × size", () => {
+  it("every Parameter × family × payload draws something, never the error, in the type scale", async () => {
+    const payloads = { normal: payload, empty: emptyPayload, long: longPayload, rest: restPayload };
+    for (const [kind, make] of Object.entries(payloads)) {
+      for (const param of PARAMS) {
+        for (const family of FAMILIES) {
+          const label = `${param} × ${family} × ${kind}`;
+          const { w, completed } = await draw({ family, param, pad: family === "extraLarge", response: ok(make()) });
+          expect(texts(w), label).not.toContain("משהו השתבש");
+          expect(nodes(w).some((n) => n.type === "text" || n.type === "image"), label).toBe(true);
+          expect(completed(), label).toBe(1);
+          for (const n of nodes(w)) {
+            const f = fontOf(n.props.font);
+            if (f) expect(TYPE_SCALE, `${label}: ${n.text}`).toContain(f.size);
+            if (n.props.minimumScaleFactor !== undefined) expect(n.props.minimumScaleFactor as number, label).toBeGreaterThanOrEqual(0.8);
+          }
+          uninstallScriptable();
+        }
+      }
+    }
+  }, 30_000);
+});
+
+describe("widget script: today", () => {
+  it("today, large: at most 7 rows, each title one line, done rows dimmed", async () => {
+    const p = longPayload();
+    const { w } = await draw({ family: "large", param: "today", language: "he", response: ok(p) });
+    expect(texts(w)).toContain("היום");
+    const drawn = p.items.filter((i) => textNode(w, i.title));
+    expect(drawn.length).toBeGreaterThanOrEqual(5);
+    expect(drawn.length).toBeLessThanOrEqual(7);
+    expect(listRows(w).length).toBeLessThanOrEqual(7);
+    expect(drawn.some((i) => i.done)).toBe(true);
+    for (const it of drawn) {
+      const t = textNode(w, it.title)!;
+      expect(t.props.lineLimit).toBe(1);
+      if (it.done) {
+        expect(t.props.textOpacity as number).toBeLessThan(1);
+        expect(texts(rowOf(w, it.title))).toContain("✓");
+      } else {
+        expect(t.props.textOpacity).toBeUndefined();
+        expect(texts(rowOf(w, it.title))).not.toContain("✓");
+      }
+    }
+    // the item on now (the 9th) is drawn with the pill, the only highlight
+    expect(texts(rowOf(w, LONG_TITLES[8]))).toContain("עכשיו");
+    expect(lit(w)).toHaveLength(1);
+    // the items after the window are counted
+    expect(texts(w).some((t) => /^\+\d+$/.test(t))).toBe(true);
+  });
+
+  it("today, medium: three rows around now, the done one ticked", async () => {
+    const { w } = await draw({ family: "medium", param: "today" });
+    expect(texts(w)).toEqual(expect.arrayContaining(["היום", TITLES[0], TITLES[1], TITLES[2], "✓", "עכשיו", "+2"]));
+    expect(texts(w)).not.toContain(TITLES[3]);
+    expect(listRows(w)).toHaveLength(3);
+  });
+
+  it("today: an empty day, a rest day", async () => {
+    const empty = await draw({ family: "medium", param: "today", response: ok(emptyPayload()) });
+    expect(texts(empty.w)).toContain("אין תוכנית להיום");
+    uninstallScriptable();
+    const rest = await draw({ family: "large", param: "today", response: ok(restPayload()) });
+    expect(texts(rest.w)).toContain("יום מנוחה");
+    expect(listRows(rest.w)).toHaveLength(0);
+  });
+
+  it("per-row links from medium up", async () => {
+    const { w } = await draw({ family: "large", param: "today" });
+    const drawn = payload().items.filter((i) => textNode(w, i.title));
+    expect(drawn).toHaveLength(5);
+    for (const it of drawn) expect(rowOf(w, it.title).url).toBe(it.url);
+    expect(urls(w)).toEqual(expect.arrayContaining(drawn.map((i) => i.url)));
+  });
+
+  it("small and Lock Screen sizes carry only the widget's link", async () => {
+    const dl = await draw({ family: "small", param: "deadlines" });
+    expect(urls(dl.w)).toEqual([payload().deadlines[0].url]);
+    uninstallScriptable();
+    const week = await draw({ family: "small", param: "week" });
+    expect(urls(week.w)).toEqual([`${ORIGIN}/`]);
+    uninstallScriptable();
+    const circle = await draw({ family: "accessoryCircular", param: "week" });
+    expect(urls(circle.w)).toEqual([`${ORIGIN}/`]);
+    uninstallScriptable();
+    const timer = await draw({ family: "small", param: "actions" });
+    expect(urls(timer.w)).toEqual([`${ORIGIN}/?focus=1`]);
+  });
+});
+
+describe("widget script: deadlines", () => {
+  it("deadlines: only the urgent one carries the highlight", async () => {
+    for (const family of ["small", "medium", "large"]) {
+      const { w } = await draw({ family, param: "deadlines" });
+      expect(lit(w), family).toHaveLength(1);
+      expect(texts(lit(w)[0]), family).toEqual(["בעוד יומיים"]);
+      uninstallScriptable();
+    }
+  });
+
+  it("deadlines, small: the soonest and the count of the rest", async () => {
+    const { w } = await draw({ family: "small", param: "deadlines" });
+    expect(texts(w)).toEqual(expect.arrayContaining(["הגשות", "ממ״ן 11", "אינפי", "בעוד יומיים", "+2"]));
+    expect(texts(w)).not.toContain("ממ״ן 12");
+    expect(w.url).toBe(payload().deadlines[0].url);
+  });
+
+  it("deadlines, medium: three rows, deadlines first then the exam, each with its link", async () => {
+    const p = payload();
+    const { w } = await draw({ family: "medium", param: "deadlines", response: ok({ ...p, deadlines: p.deadlines.slice(0, 2) }) });
+    expect(texts(w)).toEqual(expect.arrayContaining(["ממ״ן 11", "ממ״ן 12", "בחינה", "בעוד 40 ימים"]));
+    expect(listRows(w)).toHaveLength(3);
+    expect(rowOf(w, "ממ״ן 12").url).toBe(p.deadlines[1].url);
+    expect(rowOf(w, "בחינה").url).toBe(p.exams[0].url);
+  });
+
+  it("deadlines, large: six deadlines and the exams", async () => {
+    const p = longPayload();
+    const { w } = await draw({ family: "large", param: "deadlines", response: ok(p) });
+    for (const d of p.deadlines) expect(texts(w)).toContain(d.label);
+    expect(texts(w).filter((t) => t === "בחינה")).toHaveLength(2);
+    expect(listRows(w)).toHaveLength(8);
+    expect(lit(w)).toHaveLength(2);
+  });
+
+  it("deadlines: none at all, or exams only", async () => {
+    const none = await draw({ family: "medium", param: "deadlines", response: ok(emptyPayload()) });
+    expect(texts(none.w)).toContain("אין הגשות קרובות");
+    uninstallScriptable();
+    const exams = { ...emptyPayload(), exams: payload().exams };
+    for (const family of ["small", "medium"]) {
+      const { w } = await draw({ family, param: "deadlines", response: ok(exams) });
+      expect(texts(w), family).toEqual(expect.arrayContaining(["בחינה", "אינפי", "בעוד 40 ימים"]));
+      expect(texts(w), family).not.toContain("אין הגשות קרובות");
+      if (family === "small") expect(w.url).toBe(`${ORIGIN}/courses/20474`);
+      uninstallScriptable();
+    }
+  });
+
+  it("deadlines still draw on a rest day", async () => {
+    const { w } = await draw({ family: "medium", param: "deadlines", response: ok(restPayload()) });
+    expect(texts(w)).toContain("ממ״ן 11");
+  });
+});
+
+describe("widget script: week", () => {
+  it("week: hours and streak words", async () => {
+    const { w } = await draw({ family: "small", param: "week" });
+    expect(texts(w)).toEqual(expect.arrayContaining(["השבוע", "10.3", "ש׳", "מתוך 20 ש׳", "רצף 4 ימים"]));
+    const track = nodes(w).find((n) => colourOf(n.props.backgroundColor)?.light === RULE.light)!;
+    expect(colourOf(track.props.backgroundColor)).toEqual(RULE);
+    const fill = track.children.find((c) => c.type === "stack")!;
+    expect(colourOf(fill.props.backgroundColor)).toEqual(INK);
+    expect(sizeOf(fill)!.width / sizeOf(track)!.width).toBeCloseTo(620 / 1200, 1);
+    uninstallScriptable();
+
+    const noGoal = payload();
+    noGoal.week.goal = null;
+    const g = await draw({ family: "small", param: "week", response: ok(noGoal) });
+    expect(texts(g.w)).toContain("10.3");
+    expect(texts(g.w).some((t) => t.includes("מתוך"))).toBe(false);
+    expect(nodes(g.w).some((n) => colourOf(n.props.backgroundColor)?.light === RULE.light)).toBe(false);
+  });
+
+  it("week, small with old data: the note takes the streak's line", async () => {
+    const { w } = await draw({ family: "small", param: "week", response: "offline", files: cached(NOW - 4 * HOUR) });
+    expect(texts(w)).toEqual(expect.arrayContaining(["10.3", OLD]));
+    expect(texts(w)).not.toContain("רצף 4 ימים");
+  });
+
+  it("week, medium: seven day bars, today in ink, an empty day a 2-pt stub", async () => {
+    const { w } = await draw({ family: "medium", param: "week", language: "he" });
+    const bars = nodes(w).filter((n) => n.type === "stack" && sizeOf(n)?.width === 10);
+    expect(bars).toHaveLength(7);
+    expect(bars.map((b) => colourOf(b.props.backgroundColor))).toEqual([SOFT, SOFT, SOFT, SOFT, INK, SOFT, SOFT]);
+    const h = bars.map((b) => sizeOf(b)!.height);
+    expect(h[5]).toBe(2);
+    expect(h[3]).toBe(Math.max(...h));
+    expect(h[0]).toBeLessThan(h[1]);
+    expect(texts(w)).toEqual(expect.arrayContaining(["השבוע", "10.3", "רצף 4 ימים", "א", "ש"]));
+  });
+
+  it("week, Lock Screen circle: a drawn ring on the accessory background", async () => {
+    const { w } = await draw({ family: "accessoryCircular", param: "week" });
+    expect(nodes(w).filter((n) => n.type === "image")).toHaveLength(1);
+    expect(w.props.addAccessoryWidgetBackground).toBe(true);
+    expect(w.props.backgroundColor).toBeUndefined();
+  });
+});
+
+describe("widget script: actions", () => {
+  it("actions: four links to log, add, focus and study, the last with the count", async () => {
+    const { w } = await draw({ family: "medium", param: "actions", language: "he" });
+    const tiles = nodes(w).filter((n) => n.type === "stack" && n.url);
+    expect(tiles.map((t) => t.url)).toEqual([`${ORIGIN}/?log=1`, `${ORIGIN}/?add=1`, `${ORIGIN}/?focus=1`, `${ORIGIN}/study`]);
+    expect(texts(w)).toEqual(expect.arrayContaining(["רישום לימוד", "הוספה מהירה", "טיימר ריכוז", "כרטיסים", "12"]));
+    expect(texts(tiles[3])).toEqual(["כרטיסים", "12"]);
+    for (const t of tiles) expect(colourOf(t.props.backgroundColor)).toEqual({ light: "#ffffff", dark: "#131c2f" });
+  });
+
+  it("actions, small: the timer only", async () => {
+    const { w } = await draw({ family: "small", param: "actions" });
+    expect(texts(w)).toContain("טיימר ריכוז");
+    expect(texts(w)).not.toContain("כרטיסים");
+    expect(w.url).toBe(`${ORIGIN}/?focus=1`);
+  });
+});
+
+describe("widget script: board and fallbacks", () => {
+  it("board on iPad holds all four parts", async () => {
+    const { w } = await draw({ family: "extraLarge", param: "board", pad: true });
+    expect(texts(w)).toEqual(expect.arrayContaining(["היום", "הגשות", "השבוע", "לקריאה השבוע", TITLES[1], "ממ״ן 11", "10.3", "שבוע 8: פרק 3", "בחינה"]));
+    expect(lit(w)).toHaveLength(2);
+    expect(nodes(w).filter((n) => n.type === "stack" && sizeOf(n)?.width === 10)).toHaveLength(7);
+    const p = payload();
+    expect(urls(w)).toEqual(expect.arrayContaining([p.items[1].url, p.deadlines[0].url, p.exams[0].url, p.reading[0].url]));
+  });
+
+  it("board with a long day stays within its caps", async () => {
+    const p = longPayload();
+    const { w } = await draw({ family: "extraLarge", param: "board", pad: true, response: ok(p) });
+    expect(p.items.filter((i) => textNode(w, i.title)).length).toBeLessThanOrEqual(8);
+    expect(p.deadlines.filter((d) => textNode(w, d.label))).toHaveLength(4);
+    expect(p.reading.filter((r) => textNode(w, r.label))).toHaveLength(3);
+  });
+
+  it("board on a large widget falls back to today", async () => {
+    expect(await tree({ family: "large", param: "board" })).toBe(await tree({ family: "large", param: "today" }));
+    const { w } = await draw({ family: "large", param: "board" });
+    expect(texts(w)).toContain("היום");
+    expect(texts(w)).not.toContain("הגשות");
+  });
+
+  it("today on small falls back to next", async () => {
+    expect(await tree({ family: "small", param: "today" })).toBe(await tree({ family: "small", param: "next" }));
+  });
+
+  it("the other fallbacks", async () => {
+    expect(await tree({ family: "large", param: "week" })).toBe(await tree({ family: "medium", param: "week" }));
+    expect(await tree({ family: "large", param: "actions" })).toBe(await tree({ family: "medium", param: "actions" }));
+    expect(await tree({ family: "extraLarge", param: "deadlines" })).toBe(await tree({ family: "large", param: "deadlines" }));
+    expect(await tree({ family: "extraLarge", param: "today" })).toBe(await tree({ family: "large", param: "today" }));
+    for (const param of ["today", "deadlines", "actions", "board"]) {
+      for (const family of ["accessoryRectangular", "accessoryInline"]) {
+        expect(await tree({ family, param }), `${param} ${family}`).toBe(await tree({ family, param: "next" }));
+      }
+    }
+    expect(await tree({ family: "accessoryRectangular", param: "week" })).toBe(await tree({ family: "accessoryRectangular", param: "next" }));
   });
 });
 
