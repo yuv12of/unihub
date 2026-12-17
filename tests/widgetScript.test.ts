@@ -3,7 +3,7 @@ import { GET } from "@/app/widget.js/route";
 import { widgetLoaderSource, widgetRun, widgetScriptSource } from "@/lib/widgetScript";
 import type { WidgetPayload } from "@/lib/widget";
 import { HOUR, KEY, MIN, NOW, ORIGIN, TIMES, TITLES, payload } from "./fixtures/widgetPayload";
-import { CODE_CACHE, DOCUMENTS, PAYLOAD_CACHE, colourOf, installScriptable, nodes, texts, uninstallScriptable, urls, type FakeNode, type ScriptableOpts } from "./helpers/scriptableFake";
+import { CODE_CACHE, DENIED_GLOBALS, DOCUMENTS, HIDDEN_GLOBALS, PAYLOAD_CACHE, colourOf, fontOf, installScriptable, nodes, texts, uninstallScriptable, urls, type FakeNode, type ScriptableOpts } from "./helpers/scriptableFake";
 
 const REFUSED = "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות";
 const OLD = "הנתונים לא עדכניים";
@@ -33,7 +33,7 @@ describe("widget script: data", () => {
     const { requests } = await draw();
     expect(requests).toHaveLength(1);
     expect(requests[0].url).toBe(`${ORIGIN}/api/widget`);
-    expect(new URL(requests[0].url).search).toBe("");
+    expect(requests[0].url).not.toMatch(/[?#]/);
     expect(requests[0].headers).toEqual({ Authorization: `Bearer ${KEY}` });
     expect(requests[0].timeoutInterval).toBe(15);
   });
@@ -115,15 +115,17 @@ describe("widget script: next", () => {
     expect(colourOf(w.props.backgroundColor)).toEqual({ light: "#f4f6f9", dark: "#0c1322" });
   });
 
-  it("before the first item: הבא with a live countdown to its start, no highlight", async () => {
+  it("before the first open item: הבא with a live countdown to its start, no highlight", async () => {
+    // the fixture's first item (a morning routine) is already done, so the study session is next
     const { w } = await draw({ response: ok(payload(NOW + 3 * HOUR)) });
-    expect(texts(w)).toEqual(expect.arrayContaining(["הבא", TITLES[0], TIMES[0]]));
+    expect(texts(w)).toEqual(expect.arrayContaining(["הבא", TITLES[1], TIMES[1]]));
     expect(texts(w)).not.toContain("עכשיו");
+    expect(texts(w)).not.toContain(TITLES[0]);
     const t = timers(w);
     expect(t).toHaveLength(1);
-    expect((t[0].props.date as Date).getTime()).toBe(NOW + 3 * HOUR - 150 * MIN);
+    expect((t[0].props.date as Date).getTime()).toBe(NOW + 3 * HOUR - 30 * MIN);
     expect(nodes(w).some((n) => colourOf(n.props.backgroundColor)?.light === HIGHLIGHT)).toBe(false);
-    expect(w.url).toBe(`${ORIGIN}/routines`);
+    expect(w.url).toBe(`${ORIGIN}/?focus=1`);
   });
 
   it("after the last item: סיימת להיום", async () => {
@@ -131,6 +133,25 @@ describe("widget script: next", () => {
     expect(texts(w)).toContain("סיימת להיום");
     expect(texts(w)).not.toContain(TITLES[4]);
     expect(w.url).toBe(`${ORIGIN}/`);
+  });
+
+  it("a finished item is never now: the next open item is shown as הבא with its timer", async () => {
+    const p = payload();
+    p.items[1] = { ...p.items[1], done: true };
+    const { w } = await draw({ response: ok(p) });
+    expect(texts(w)).toEqual(expect.arrayContaining(["הבא", TITLES[2], TIMES[2]]));
+    expect(texts(w)).not.toContain("עכשיו");
+    expect(texts(w)).not.toContain(TITLES[1]);
+    expect((timers(w)[0].props.date as Date).getTime()).toBe(NOW + 90 * MIN);
+    expect(w.url).toBe(`${ORIGIN}/meetup/20109/2026-12-17`);
+  });
+
+  it("all remaining items done: סיימת להיום", async () => {
+    const p = payload();
+    p.items = p.items.map((i) => ({ ...i, done: true }));
+    const { w } = await draw({ family: "medium", response: ok(p) });
+    expect(texts(w)).toContain("סיימת להיום");
+    expect(texts(w)).not.toContain(TITLES[2]);
   });
 
   it("an empty normal day: אין תוכנית להיום", async () => {
@@ -172,6 +193,25 @@ describe("widget script: next", () => {
     expect(texts(inline.w)).toEqual([`עכשיו · ${TITLES[1]}`]);
     expect(inline.w.url).toBe(`${ORIGIN}/?focus=1`);
     expect(inline.w.props.backgroundColor).toBeUndefined();
+  });
+
+  it("Lock Screen inline keeps its item with old data, and says only המפתח הוחלף for a refused key", async () => {
+    const old = await draw({ family: "accessoryInline", response: "offline", files: cached(NOW - 4 * HOUR) });
+    expect(texts(old.w)).toEqual([`עכשיו · ${TITLES[1]}`]);
+    uninstallScriptable();
+    const refused = await draw({ family: "accessoryInline", response: { status: 401, body: { error: "unauthorized" } }, files: cached(NOW - 10 * MIN) });
+    expect(texts(refused.w)).toEqual(["המפתח הוחלף"]);
+    uninstallScriptable();
+    const alone = await draw({ family: "accessoryInline", response: { status: 401, body: { error: "unauthorized" } } });
+    expect(texts(alone.w)).toEqual(["המפתח הוחלף"]);
+  });
+
+  it("Lock Screen rectangle shows the old-data and refused-key notes", async () => {
+    const old = await draw({ family: "accessoryRectangular", response: "offline", files: cached(NOW - 4 * HOUR) });
+    expect(texts(old.w)).toEqual(expect.arrayContaining([TITLES[1], OLD]));
+    uninstallScriptable();
+    const refused = await draw({ family: "accessoryRectangular", response: { status: 401, body: { error: "unauthorized" } }, files: cached(NOW - 10 * MIN) });
+    expect(texts(refused.w)).toEqual(expect.arrayContaining([TITLES[1], REFUSED]));
   });
 
   it("Lock Screen rectangle counts down to the next item", async () => {
@@ -310,6 +350,32 @@ describe("loader", () => {
     expect(texts(c.widget())).toContain(TITLES[1]);
   });
 
+  it("fresh code that does not evaluate is never cached: the cached code runs", async () => {
+    const broken = "module.exports.run = async function ( {";
+    const s = installScriptable({ family: "small", now: NOW, response: ok(), script: { status: 200, body: broken }, files: { [CODE_CACHE]: widgetScriptSource() } });
+    await runLoader();
+    expect(s.files[CODE_CACHE]).toBe(widgetScriptSource());
+    expect(texts(s.widget())).toContain(TITLES[1]);
+  });
+
+  it("fresh code that does not evaluate, and no cache: אין חיבור, no throw", async () => {
+    const s = installScriptable({ family: "small", now: NOW, response: ok(), script: { status: 200, body: "module.exports.run = async function ( {" } });
+    await runLoader();
+    expect(s.files[CODE_CACHE]).toBeUndefined();
+    expect(texts(s.widget())).toEqual([OFFLINE]);
+    expect(s.completed()).toBe(1);
+  });
+
+  it("code without a run function, or a run that rejects: אין חיבור, no throw", async () => {
+    for (const body of ["module.exports.go = 1;", "module.exports.run = async () => { throw new Error('boom'); };"]) {
+      const s = installScriptable({ family: "small", now: NOW, script: { status: 200, body } });
+      await runLoader();
+      expect(texts(s.widget())).toEqual([OFFLINE]);
+      expect(s.completed()).toBe(1);
+      uninstallScriptable();
+    }
+  });
+
   it("with neither network nor cache: אין חיבור", async () => {
     const s = installScriptable({ family: "small", now: NOW });
     await runLoader();
@@ -347,5 +413,58 @@ describe("the Scriptable fake", () => {
     const t = (w.addText as (s: string) => Record<string, unknown>)("x");
     expect(() => (t.color = new g.Color("#ffffff"))).toThrow(TypeError);
     expect(() => (w.setPadding as (...n: number[]) => void)(1, 2)).toThrow(TypeError);
+    expect(() => (w.backgroundGradient = {})).toThrow(TypeError);
+  });
+
+  it("its classes and namespaces take no new properties, and Font hides its name and size", () => {
+    installScriptable({ family: "small", now: NOW });
+    const g = globalThis as unknown as Record<string, Record<string, unknown>>;
+    for (const name of ["Color", "Font", "FileManager", "ListWidget", "Request", "DrawContext", "Path", "Size", "Script", "Device", "config"]) {
+      expect(() => (g[name].extra = 1), name).toThrow(TypeError);
+    }
+    expect(() => (g.Color.dynamic = () => 0)).toThrow(TypeError);
+    const f = (g.Font.boldSystemFont as (n: number) => Record<string, unknown>)(12);
+    expect(f.name).toBeUndefined();
+    expect(f.size).toBeUndefined();
+    expect(fontOf(f)).toEqual({ name: "boldSystemFont", size: 12 });
+    expect(() => (g.Color as unknown as () => void)()).toThrow(TypeError);
+  });
+
+  it("DrawContext and Path check their arguments", () => {
+    installScriptable({ family: "small", now: NOW });
+    const g = globalThis as unknown as Record<string, new (...a: unknown[]) => Record<string, (...a: unknown[]) => unknown>>;
+    const dc = new g.DrawContext();
+    const path = new g.Path();
+    const rect = new g.Rect(0, 0, 10, 10);
+    const pt = new g.Point(1, 1);
+    expect(() => dc.fillEllipse(rect)).not.toThrow();
+    expect(() => dc.fillEllipse()).toThrow(TypeError);
+    expect(() => dc.setLineWidth("3")).toThrow(TypeError);
+    expect(() => dc.drawText("x")).toThrow(TypeError);
+    expect(() => path.move(pt)).not.toThrow();
+    expect(() => path.addLines([pt, pt])).not.toThrow();
+    expect(() => path.addLines([pt, 3])).toThrow(TypeError);
+    expect(() => path.addArc(pt)).toThrow(TypeError);
+    expect(() => dc.addPath(path)).not.toThrow();
+    expect(() => dc.addPath({})).toThrow(TypeError);
+  });
+});
+
+describe("JavaScriptCore has no Node or browser globals", () => {
+  const uses = (src: string) => DENIED_GLOBALS.filter((g) => new RegExp(`(?<![\\w$.])${g}(?![\\w$])`).test(src));
+
+  it("the scan finds a denied name", () => {
+    expect(uses("const r = await fetch(u); setTimeout(f, 1); x.process(); processed();")).toEqual(["fetch", "setTimeout"]);
+  });
+
+  it("neither the served script nor the loader uses one", () => {
+    expect(uses(widgetScriptSource())).toEqual([]);
+    expect(uses(widgetLoaderSource(ORIGIN, KEY))).toEqual([]);
+  });
+
+  it("they are hidden while the fake is installed", () => {
+    installScriptable({ family: "small", now: NOW });
+    const g = globalThis as unknown as Record<string, unknown>;
+    for (const name of HIDDEN_GLOBALS) expect(g[name], name).toBeUndefined();
   });
 });

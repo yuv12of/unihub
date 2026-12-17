@@ -13,10 +13,19 @@ export const DOCUMENTS = "/Documents";
 export const PAYLOAD_CACHE = `${LIBRARY}/unihub-widget.json`;
 export const CODE_CACHE = `${LIBRARY}/unihub-widget-code.js`;
 
-type Kind = "color" | "font" | "number" | "string" | "boolean" | "date" | "size" | "point" | "image" | "gradient" | "headers" | "any" | "number?";
+type Kind = "color" | "font" | "number" | "string" | "boolean" | "date" | "size" | "point" | "rect" | "points" | "path" | "image" | "gradient" | "headers" | "any" | "number?";
 type Methods = Record<string, (...a: unknown[]) => unknown>;
 
 const NativeFunction = Function;
+const NativeURL = URL;
+/**
+ * Node and browser globals JavaScriptCore in Scriptable does not have: hidden while the fake is installed, so code
+ * that reaches for them fails here as it would on the phone. (Timers, process and queueMicrotask stay: vitest itself
+ * needs them while the script runs; tests/widgetScript.test.ts scans the source for those names instead.)
+ */
+export const HIDDEN_GLOBALS = ["fetch", "Response", "Headers", "URL", "URLSearchParams", "Buffer", "require", "TextEncoder", "TextDecoder", "structuredClone", "window", "document"];
+/** Every identifier the script must not use (hidden above, or unsafe to hide). */
+export const DENIED_GLOBALS = [...HIDDEN_GLOBALS, "setTimeout", "setInterval", "clearTimeout", "clearInterval", "process", "queueMicrotask", "global", "globalThis"];
 const tags = new WeakMap<object, string>();
 const colours = new WeakMap<object, { light: string; dark: string }>();
 const nodeOf = new WeakMap<object, FakeNode>();
@@ -25,7 +34,7 @@ const isKind = (v: unknown, kind: Kind): boolean => {
   switch (kind) {
     case "any": return true;
     case "number": return typeof v === "number" && Number.isFinite(v);
-    case "number?": return v === null || (typeof v === "number" && Number.isFinite(v));
+    case "number?": return v === null || v === undefined || (typeof v === "number" && Number.isFinite(v));
     case "string": return typeof v === "string";
     case "boolean": return typeof v === "boolean";
     case "date": return v instanceof Date && !Number.isNaN(v.getTime());
@@ -35,7 +44,11 @@ const isKind = (v: unknown, kind: Kind): boolean => {
     case "size": return !!v && typeof v === "object" && tags.get(v) === "Size";
     case "point": return !!v && typeof v === "object" && tags.get(v) === "Point";
     case "image": return !!v && typeof v === "object" && tags.get(v) === "Image";
-    case "gradient": return !!v && typeof v === "object";
+    case "rect": return !!v && typeof v === "object" && tags.get(v) === "Rect";
+    case "path": return !!v && typeof v === "object" && tags.get(v) === "Path";
+    case "points": return Array.isArray(v) && v.every((p) => isKind(p, "point"));
+    // No gradient class is in the cheat sheet, so nothing may be assigned as one.
+    case "gradient": return false;
   }
 };
 
@@ -85,6 +98,34 @@ function strict(name: string, opts: { props?: Record<string, Kind>; readonly?: R
   return proxy;
 }
 
+/**
+ * A Scriptable class or namespace: only `statics` can be read, nothing can be set or defined, and it can be called
+ * with `new` only when `ctor` is given.
+ */
+function strictGlobal(name: string, statics: Methods, ctor?: (...a: unknown[]) => object): object {
+  const target = ctor ? function () {} : {};
+  return new Proxy(target, {
+    get: (_t, k) => (typeof k === "string" && Object.hasOwn(statics, k) ? statics[k] : undefined),
+    set: (_t, k) => {
+      throw new TypeError(`${name} has no property ${String(k)}`);
+    },
+    has: (_t, k) => typeof k === "string" && Object.hasOwn(statics, k),
+    defineProperty: () => {
+      throw new TypeError(`${name}: cannot define properties`);
+    },
+    deleteProperty: () => {
+      throw new TypeError(`${name}: cannot delete properties`);
+    },
+    construct: (_t, a) => {
+      if (!ctor) throw new TypeError(`${name} is not a constructor`);
+      return ctor(...a);
+    },
+    apply: () => {
+      throw new TypeError(`${name} must be called with new`);
+    },
+  });
+}
+
 // ---- values -------------------------------------------------------------------------------------------------------
 
 const hexOf = (hex: string) => hex.replace(/^#/, "").toLowerCase();
@@ -99,52 +140,54 @@ function makeColor(hex: string, alpha = 1, dark?: string): object {
 /** The light and dark hex (with #, lower case) of a fake Color. */
 export const colourOf = (c: unknown): { light: string; dark: string } | undefined => (c && typeof c === "object" ? colours.get(c) : undefined);
 
-function Color(this: unknown, hex: unknown, alpha?: unknown) {
-  if (!new.target) throw new TypeError("Color must be called with new");
-  check("new Color", alpha === undefined ? [hex] : [hex, alpha], alpha === undefined ? ["string"] : ["string", "number"]);
-  if (!/^#?[0-9a-f]{6}$/i.test(hex as string)) throw new TypeError(`new Color: bad hex ${String(hex)}`);
-  return makeColor(hex as string, (alpha as number | undefined) ?? 1);
-}
-Object.assign(Color, {
+const Color = strictGlobal("Color", {
   dynamic(light: unknown, dark: unknown) {
     check("Color.dynamic", [light, dark], ["color", "color"]);
     const l = colours.get(light as object)!;
     const d = colours.get(dark as object)!;
     return makeColor(l.light, (light as { alpha: number }).alpha, hexOf(d.dark));
   },
-  white: () => makeColor("#ffffff"),
-  black: () => makeColor("#000000"),
-  clear: () => makeColor("#000000", 0),
+  white: (...a) => (check("Color.white", a, []), makeColor("#ffffff")),
+  black: (...a) => (check("Color.black", a, []), makeColor("#000000")),
+  clear: (...a) => (check("Color.clear", a, []), makeColor("#000000", 0)),
+}, (hex: unknown, alpha?: unknown) => {
+  check("new Color", alpha === undefined ? [hex] : [hex, alpha], alpha === undefined ? ["string"] : ["string", "number"]);
+  if (!/^#?[0-9a-f]{6}$/i.test(hex as string)) throw new TypeError(`new Color: bad hex ${String(hex)}`);
+  return makeColor(hex as string, (alpha as number | undefined) ?? 1);
 });
 
-const makeFont = (name: string, size: number) => strict("Font", { readonly: { name, size } });
-function Font(this: unknown, name: unknown, size: unknown) {
-  if (!new.target) throw new TypeError("Font must be called with new");
-  check("new Font", [name, size], ["string", "number"]);
-  return makeFont(name as string, size as number);
-}
-for (const f of [
+const fonts = new WeakMap<object, { name: string; size: number }>();
+const makeFont = (name: string, size: number) => {
+  const f = strict("Font", {});
+  fonts.set(f, { name, size });
+  return f;
+};
+/** The constructor name (or font name) and size of a fake Font; not reachable from the script. */
+export const fontOf = (f: unknown) => (f && typeof f === "object" ? fonts.get(f) : undefined);
+const FONT_NAMES = [
   "systemFont", "regularSystemFont", "mediumSystemFont", "semiboldSystemFont", "boldSystemFont", "heavySystemFont", "lightSystemFont",
   "regularRoundedSystemFont", "mediumRoundedSystemFont", "semiboldRoundedSystemFont", "boldRoundedSystemFont",
   "regularMonospacedSystemFont", "boldMonospacedSystemFont",
-]) {
-  (Font as unknown as Methods)[f] = (...a: unknown[]) => {
-    check(`Font.${f}`, a, ["number"]);
-    return makeFont(f, a[0] as number);
-  };
-}
+];
+const Font = strictGlobal("Font", Object.fromEntries(FONT_NAMES.map((f) => [f, (...a: unknown[]) => {
+  check(`Font.${f}`, a, ["number"]);
+  if (a.length !== 1) throw new TypeError(`Font.${f} takes a size`);
+  return makeFont(f, a[0] as number);
+}])), (name: unknown, size: unknown) => {
+  check("new Font", [name, size], ["string", "number"]);
+  return makeFont(name as string, size as number);
+});
 
 const valueClass = (name: string, fields: string[]) =>
-  function (this: unknown, ...a: unknown[]) {
-    if (!new.target) throw new TypeError(`${name} must be called with new`);
+  strictGlobal(name, {}, (...a: unknown[]) => {
     check(`new ${name}`, a, fields.map(() => "number"));
     if (a.length !== fields.length) throw new TypeError(`new ${name} takes ${fields.length} numbers`);
     return strict(name, { readonly: Object.fromEntries(fields.map((f, i) => [f, a[i]])) });
-  };
+  });
 const Size = valueClass("Size", ["width", "height"]);
 const Point = valueClass("Point", ["x", "y"]);
 const Rect = valueClass("Rect", ["x", "y", "width", "height"]);
-const makeImage = () => strict("Image", { readonly: { size: undefined } });
+const makeImage = () => strict("Image", {});
 
 // ---- widget elements ----------------------------------------------------------------------------------------------
 
@@ -263,8 +306,7 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
   let presented: string | null = null;
   let completed = 0;
 
-  function ListWidget(this: unknown, ...a: unknown[]) {
-    if (!new.target) throw new TypeError("ListWidget must be called with new");
+  const ListWidget = strictGlobal("ListWidget", {}, (...a: unknown[]) => {
     check("new ListWidget", a, []);
     const presents = ["presentSmall", "presentMedium", "presentLarge", "presentExtraLarge", "presentAccessoryInline", "presentAccessoryCircular", "presentAccessoryRectangular"];
     const { proxy } = element("widget", "ListWidget", {
@@ -281,10 +323,9 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
       }])),
     }));
     return proxy;
-  }
+  });
 
-  function Request(this: unknown, ...a: unknown[]) {
-    if (!new.target) throw new TypeError("Request must be called with new");
+  const Request = strictGlobal("Request", {}, (...a: unknown[]) => {
     check("new Request", a, ["string"]);
     if (a.length !== 1) throw new TypeError("new Request takes a url");
     const values: Record<string, unknown> = { url: a[0], method: "GET", headers: {}, timeoutInterval: 60 };
@@ -292,7 +333,7 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
     const answer = async (): Promise<string> => {
       const headers = values.headers as Record<string, string>;
       requests.push({ url: values.url as string, method: values.method as string, headers: { ...headers }, timeoutInterval: values.timeoutInterval as number });
-      const path = new URL(values.url as string).pathname;
+      const path = new NativeURL(values.url as string).pathname;
       const r = path === "/api/widget" ? (opts.response ?? "offline") : path === "/widget.js" ? (opts.script ?? "offline") : "offline";
       if (r === "offline") throw new Error("The Internet connection appears to be offline.");
       readonly.response = { statusCode: r.status, headers: {} };
@@ -309,7 +350,7 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
         loadImage: (...x) => (check("Request.loadImage", x, []), answer().then(() => makeImage())),
       },
     });
-  }
+  });
 
   const fileManager = strict("FileManager", {
     methods: {
@@ -335,25 +376,39 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
       modificationDate: (...a) => (check("modificationDate", a, ["string"]), Object.hasOwn(files, a[0] as string) ? new Date() : null),
     },
   });
-  const FileManager = { local: (...a: unknown[]) => (check("FileManager.local", a, []), fileManager) };
+  const FileManager = strictGlobal("FileManager", { local: (...a: unknown[]) => (check("FileManager.local", a, []), fileManager) });
 
-  function DrawContext(this: unknown, ...a: unknown[]) {
-    if (!new.target) throw new TypeError("DrawContext must be called with new");
+  /** Methods that only check their arguments: name → argument kinds (all required). */
+  const checked = (cls: string, sig: Record<string, Kind[]>): Methods =>
+    Object.fromEntries(Object.entries(sig).map(([m, kinds]) => [m, (...x: unknown[]) => {
+      check(`${cls}.${m}`, x, kinds);
+      if (x.length !== kinds.length) throw new TypeError(`${cls}.${m} takes ${kinds.length} arguments`);
+    }]));
+  const DrawContext = strictGlobal("DrawContext", {}, (...a: unknown[]) => {
     check("new DrawContext", a, []);
-    const names = ["setFillColor", "setStrokeColor", "setLineWidth", "fill", "fillRect", "fillEllipse", "stroke", "strokeRect", "strokeEllipse", "addPath",
-      "strokePath", "fillPath", "drawText", "drawTextInRect", "setFont", "setTextColor", "setTextAlignedLeft", "setTextAlignedCenter", "setTextAlignedRight"];
     return strict("DrawContext", {
       props: { size: "size", respectScreenScale: "boolean", opaque: "boolean" },
       values: { respectScreenScale: false, opaque: true },
-      methods: { ...Object.fromEntries(names.map((n) => [n, () => undefined])), getImage: (...x) => (check("DrawContext.getImage", x, []), makeImage()) },
+      methods: {
+        ...checked("DrawContext", {
+          setFillColor: ["color"], setStrokeColor: ["color"], setLineWidth: ["number"], fill: ["rect"], fillRect: ["rect"], fillEllipse: ["rect"],
+          stroke: ["rect"], strokeRect: ["rect"], strokeEllipse: ["rect"], addPath: ["path"], strokePath: [], fillPath: [],
+          drawText: ["string", "point"], drawTextInRect: ["string", "rect"], setFont: ["font"], setTextColor: ["color"],
+          setTextAlignedLeft: [], setTextAlignedCenter: [], setTextAlignedRight: [],
+        }),
+        getImage: (...x) => (check("DrawContext.getImage", x, []), makeImage()),
+      },
     });
-  }
-  function Path(this: unknown, ...a: unknown[]) {
-    if (!new.target) throw new TypeError("Path must be called with new");
+  });
+  const Path = strictGlobal("Path", {}, (...a: unknown[]) => {
     check("new Path", a, []);
-    const names = ["move", "addLine", "addLines", "addRect", "addEllipse", "addRoundedRect", "addCurve", "addQuadCurve", "closeSubpath"];
-    return strict("Path", { methods: Object.fromEntries(names.map((n) => [n, () => undefined])) });
-  }
+    return strict("Path", {
+      methods: checked("Path", {
+        move: ["point"], addLine: ["point"], addLines: ["points"], addRect: ["rect"], addEllipse: ["rect"], addRoundedRect: ["rect", "number", "number"],
+        addCurve: ["point", "point", "point"], addQuadCurve: ["point", "point"], closeSubpath: [],
+      }),
+    });
+  });
 
   const inApp = !!opts.inApp;
   const accessory = !inApp && opts.family.startsWith("accessory");
@@ -390,6 +445,7 @@ export function installScriptable(opts: ScriptableOpts): ScriptableSession {
 
   const globals: Record<string, unknown> = { ListWidget, Color, Font, Size, Point, Rect, Request, FileManager, DrawContext, Path, config, args, Script, Device, importModule };
   for (const [k, v] of Object.entries(globals)) vi.stubGlobal(k, v);
+  for (const k of HIDDEN_GLOBALS) vi.stubGlobal(k, undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(opts.now);
 

@@ -54,7 +54,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
   const MIN = 60000;
   const COPY = {
     now: "עכשיו", next: "הבא", done: "סיימת להיום", empty: "אין תוכנית להיום", old: "הנתונים לא עדכניים",
-    refused: "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות", offline: "אין חיבור", broken: "משהו השתבש",
+    refused: "המפתח הוחלף. העתיקו סקריפט חדש מההגדרות", refusedShort: "המפתח הוחלף", offline: "אין חיבור", broken: "משהו השתבש",
   };
   const inWidget = config.runsInWidget;
   let widget: SWidget;
@@ -173,12 +173,12 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     const label = (isNow: boolean): Part => (isNow ? nowPill : text(COPY.next, 12, { weight: "bold", color: P.soft }));
 
     // ---- what to show ----
-    /** The item on now, else the next one, and the items after it; or a calm line. */
+    /** The item on now, else the next one, and the items after it; or a calm line. A finished item is never now or next. */
     const nextOf = (d: WidgetPayload): { main: null; calm: string } | { main: WidgetItem; isNow: boolean; after: WidgetItem[] } => {
       if (d.state !== "normal") return { main: null, calm: d.stateLabel || COPY.empty };
       if (!d.items.length) return { main: null, calm: COPY.empty };
-      const current = d.items.find((i) => i.startMs <= nowMs && nowMs < i.endMs) || null;
-      const upcoming = d.items.filter((i) => i.startMs > nowMs);
+      const current = d.items.find((i) => !i.done && i.startMs <= nowMs && nowMs < i.endMs) || null;
+      const upcoming = d.items.filter((i) => !i.done && i.startMs > nowMs);
       const main = current || upcoming[0];
       if (!main) return { main: null, calm: COPY.done };
       return { main, isNow: !!current, after: current ? upcoming : upcoming.slice(1) };
@@ -228,10 +228,11 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       }
       if (ctx.note) line(w, text(ctx.note, 11, { lines: 2 }));
     };
+    /** One short line: a refused key says only that; old data keeps the item (no room for a second line). */
     const nextInline: Renderer = (w, d, ctx) => {
       const n = nextOf(d);
       if (n.main) w.url = n.main.url;
-      w.addText(ctx.note || (n.main ? (n.isNow ? COPY.now : COPY.next) + " · " + n.main.title : n.calm));
+      w.addText(ctx.note === COPY.refused ? COPY.refusedShort : n.main ? (n.isNow ? COPY.now : COPY.next) + " · " + n.main.title : n.calm);
     };
 
     /** Parameter → renderer per size. A size a widget does not have falls back to the nearest one it has. */
@@ -257,7 +258,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     const bounds = data && Array.isArray(data.items) ? data.items.flatMap((i) => [i.startMs, i.endMs]).filter((ms) => ms > nowMs) : [];
     widget.refreshAfterDate = new Date(Math.min(nowMs + 15 * MIN, ...bounds));
     if (!data) {
-      if (family === "accessoryInline") widget.addText(note || COPY.offline);
+      if (family === "accessoryInline") widget.addText(note === COPY.refused ? COPY.refusedShort : note || COPY.offline);
       else line(widget, text(note || COPY.offline, 13, { weight: "semibold", lines: 3 }));
     } else {
       widget.url = data.links.app;
@@ -298,29 +299,44 @@ const KEY = ${JSON.stringify(key)};
 const NAME = "unihub-widget-code";
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.libraryDirectory(), NAME + ".js");
-let code = null;
+// The module in some code, or null when it does not evaluate to one with a run function.
+const evaluate = (code) => {
+  try {
+    const m = { exports: {} };
+    new Function("module", code)(m);
+    if (m.exports && typeof m.exports.run === "function") return m.exports;
+  } catch (e) {
+    try {
+      fm.writeString(fm.joinPath(fm.documentsDirectory(), NAME + ".js"), code);
+      const mod = importModule(NAME);
+      if (mod && typeof mod.run === "function") return mod;
+    } catch (e2) {}
+  }
+  return null;
+};
+let mod = null;
 try {
   const req = new Request(ORIGIN + "/widget.js");
   req.timeoutInterval = 15;
   const text = await req.loadString();
   if (req.response.statusCode === 200 && text.includes("module.exports")) {
-    code = text;
-    fm.writeString(cachePath, text);
+    mod = evaluate(text);
+    if (mod) fm.writeString(cachePath, text);
   }
 } catch (e) {}
-if (!code && fm.fileExists(cachePath)) code = fm.readString(cachePath);
-if (code) {
-  let mod;
+if (!mod) {
   try {
-    const m = { exports: {} };
-    new Function("module", code)(m);
-    mod = m.exports;
-  } catch (e) {
-    fm.writeString(fm.joinPath(fm.documentsDirectory(), NAME + ".js"), code);
-    mod = importModule(NAME);
-  }
-  await mod.run({ origin: ORIGIN, key: KEY });
-} else {
+    if (fm.fileExists(cachePath)) mod = evaluate(fm.readString(cachePath));
+  } catch (e) {}
+}
+let ran = false;
+if (mod) {
+  try {
+    await mod.run({ origin: ORIGIN, key: KEY });
+    ran = true;
+  } catch (e) {}
+}
+if (!ran) {
   const w = new ListWidget();
   w.addText("אין חיבור");
   Script.setWidget(w);
