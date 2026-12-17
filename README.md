@@ -75,4 +75,6 @@ Home Screen and Lock Screen widgets drawn by the free iOS app Scriptable from a 
 
 The Lock Screen circle always shows the week ring and the rectangle and inline always show `next`, whatever the Parameter. Any other size a widget lacks shows its nearest size.
 
+After `next build`, `npm run check:widget` checks the served `/widget.js` (it parses, exports `run`, and holds no compiler helpers Scriptable lacks).
+
 Apply migration `supabase/migrations/0051_widget_feed.sql` first (table `widget_feeds` and the `widget_feed` RPC).

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run && node scripts/test.mjs && node scripts/test-drills.mjs",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:widget": "node scripts/check-widget-build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/heebo": "^5.3.0",
