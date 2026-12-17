@@ -178,9 +178,9 @@ describe("widgetPayload", () => {
     expect(payload.counts.cards).toBe(4);
   });
 
-  it("rough day: no plan, with its own line", () => {
+  it("a manual day off: no plan, called יום מנוחה as the app calls it, its state kept apart", () => {
     const { payload } = at(SUNDAY, feed(), { roughDays: ["2026-10-25"] });
-    expect(payload).toMatchObject({ state: "off", stateLabel: "יום קל, בלי תוכנית", items: [] });
+    expect(payload).toMatchObject({ state: "off", stateLabel: "יום מנוחה", items: [] });
     expect(payload.deadlines.length).toBeGreaterThan(0);
   });
 
@@ -208,10 +208,37 @@ describe("widgetPayload", () => {
       { course_code: "20109", ref: "w1", starts: "2026-10-18", label: "שבוע 1" },
       { course_code: "20109", ref: "w2", starts: "2026-10-25", label: "שבוע 2" },
       { course_code: "20109", ref: "w3", starts: "2026-11-01", label: "שבוע 3" },
-      { course_code: "20474", ref: "w1", starts: "2026-11-01", label: "עוד לא התחיל" },
     ];
     const { payload } = at(SUNDAY, feedOf(), { readings });
     expect(payload.reading).toEqual([{ course: "Algebra", color: "#2f5bd3", label: "שבוע 2", url: ORIGIN + "/courses/20109" }]);
+  });
+
+  it("reading follows weekFor: before the first week, week 1; rows without a start date, the first row", () => {
+    const before = [
+      { course_code: "20109", ref: "w1", starts: "2026-11-01", label: "שבוע 1" },
+      { course_code: "20109", ref: "w2", starts: "2026-11-08", label: "שבוע 2" },
+    ];
+    expect(at(SUNDAY, feedOf(), { readings: before }).payload.reading.map((r) => r.label)).toEqual(["שבוע 1"]);
+    const undated = [
+      { course_code: "20109", ref: "a", starts: null, label: "פרק א" },
+      { course_code: "20109", ref: "b", starts: null, label: "פרק ב" },
+    ];
+    expect(at(SUNDAY, feedOf(), { readings: undated }).payload.reading.map((r) => r.label)).toEqual(["פרק א"]);
+  });
+
+  it("an event whose start time does not parse is left out", () => {
+    const events = [ev("2026-10-25", "ab:cd", "17:00", { title: "שבור" }), ev("2026-10-25", "16:00", "16:30", { title: "רופא" })];
+    const { payload } = at(SUNDAY, feedOf({ events }));
+    expect(payload.items.map((i) => i.title)).not.toContain("שבור");
+    expect(payload.items.map((i) => i.title)).toContain("רופא");
+  });
+
+  it("course codes are encoded in links", () => {
+    const events = [ev("2026-10-25", "18:00", "19:00", { kind: "tutorial", course_code: "20/109 x", title: "מפגש" })];
+    const exams = [{ course_code: "20 474", moed: "א", date: "2026-11-10", start_time: null, semester: semester.semester }];
+    const { payload } = at(SUNDAY, feedOf({ events, exams }));
+    expect(payload.items.find((i) => i.kind === "meetup")!.url).toBe(`${ORIGIN}/meetup/20%2F109%20x/2026-10-25`);
+    expect(payload.exams[0].url).toBe(`${ORIGIN}/courses/20%20474`);
   });
 
   it("counts carry cards and pending updates", () => {
