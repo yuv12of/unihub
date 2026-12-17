@@ -65,7 +65,7 @@ export const LONG_TITLES = Array.from({ length: 15 }, (_, i) => `${i + 1}. ${LON
 
 /**
  * A long day: 15 half-hour items from 4 hours ago (the first 8 done, the 9th on now), 60-character titles;
- * 6 deadlines (the first two urgent), 2 exams, 4 reading rows.
+ * 6 deadlines (the first two urgent), 2 exams, 6 reading rows.
  */
 export function longPayload(now: number = NOW): WidgetPayload {
   const colours = ["#2f5bd3", "#12855a", "#b5482a", "#535e75"];
@@ -84,6 +84,6 @@ export function longPayload(now: number = NOW): WidgetPayload {
       { course: "מבוא למדמ״ח", color: "#2f5bd3", moed: "א", daysLeft: 30, when: "בעוד 30 ימים", url: `${ORIGIN}/courses/20441` },
       { course: "אלגברה לינארית", color: "#12855a", moed: "א", daysLeft: 44, when: "בעוד 44 ימים", url: `${ORIGIN}/courses/20109` },
     ],
-    reading: [1, 2, 3, 4].map((n) => ({ course: `קורס ${n}`, color: colours[n % 4], label: `שבוע 8: פרקים ${n}–${n + 2} בספר הלימוד המרכזי של הקורס`, url: `${ORIGIN}/courses/${n}` })),
+    reading: [1, 2, 3, 4, 5, 6].map((n) => ({ course: `קורס ${n}`, color: colours[n % 4], label: `שבוע 8: פרקים ${n}–${n + 2} בספר הלימוד המרכזי של הקורס`, url: `${ORIGIN}/courses/${n}` })),
   };
 }

@@ -45,7 +45,7 @@ interface SDrawContext {
 interface SFileManager { documentsDirectory(): string; libraryDirectory(): string; joinPath(a: string, b: string): string; fileExists(path: string): boolean; readString(path: string): string; writeString(path: string, content: string): void }
 
 declare const ListWidget: new () => SWidget;
-declare const Color: { new (hex: string, alpha?: number): SColor; dynamic(light: SColor, dark: SColor): SColor; white(): SColor };
+declare const Color: { new (hex: string, alpha?: number): SColor; dynamic(light: SColor, dark: SColor): SColor };
 declare const Font: { systemFont(size: number): SFont; mediumSystemFont(size: number): SFont; semiboldSystemFont(size: number): SFont; boldSystemFont(size: number): SFont };
 declare const Size: new (width: number, height: number) => SSize;
 declare const Point: new (x: number, y: number) => SPoint;
@@ -85,11 +85,14 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
     const name = words.find((x) => x !== "flip") || "next";
     // Stacks follow the device's layout direction: rows are described in reading order and reversed on a
     // left-to-right device; "flip" in the Parameter inverts that if a device proves the guess wrong.
-    const rtl = /^(he|ar|fa|ur|yi)/.test(Device.language());
+    // Scriptable is localised into two right-to-left languages only, Hebrew and Arabic; elsewhere it runs left to right.
+    const rtl = /^(he|ar)\b/.test(Device.language());
     const reverse = rtl === flip;
     family = inWidget ? config.widgetFamily || "small" : name === "board" ? (Device.isPad() ? "extraLarge" : "large") : "medium";
     const lock = family.indexOf("accessory") === 0;
     const nowMs = Date.now();
+    // a refused key: the whole widget opens Settings (where a new script is copied), so nothing else may link
+    let refused = false;
 
     const dyn = (light: string, dark: string) => Color.dynamic(new Color(light), new Color(dark));
     const P = {
@@ -154,6 +157,10 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       return s;
     };
     const gap = (length: number | null): Part => (s) => s.addSpacer(length);
+    /** A tap target, unless the key was refused. */
+    const link = (el: { url: string }, url: string) => {
+      if (!refused) el.url = url;
+    };
     /** One line that hugs the start edge. */
     const line = (parent: SContainer, part: Part) => row(parent, [part, gap(null)]);
     const text = (str: string, size: number, o: { weight?: Weight; color?: SColor; lines?: number; dim?: boolean } = {}): Part => (s) => {
@@ -251,7 +258,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
     };
     /** The hero: the label, then the title at size (17, or 20 on large) in lines lines, then the time and countdown. */
     const mainBlock = (w: SWidget, main: WidgetItem, isNow: boolean, lines: number, size = 17) => {
-      w.url = main.url;
+      link(w, main.url);
       // medium has room for one line less: the time sits beside the label
       row(w, [label(isNow), ...(lines === 1 ? [gap(6), meta(main.time)] : []), gap(null)]);
       w.addSpacer(6);
@@ -274,7 +281,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       w.addSpacer(null);
       for (const it of n.after.slice(0, 2)) {
         const r = row(w, [bar(it.color, 14), gap(6), text(it.title, 15, { weight: "medium" }), gap(null), meta(it.time)]);
-        r.url = it.url;
+        link(r, it.url);
         w.addSpacer(3);
       }
     };
@@ -286,7 +293,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       if (n.after.length) {
         w.addSpacer(16);
         rows(w, n.after.slice(0, 6), (it) => {
-          row(w, [bar(it.color, 16), gap(6), text(it.title, 15, { weight: "medium" }), gap(null), meta(it.time)]).url = it.url;
+          link(row(w, [bar(it.color, 16), gap(6), text(it.title, 15, { weight: "medium" }), gap(null), meta(it.time)]), it.url);
         });
       }
       w.addSpacer(null);
@@ -296,7 +303,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       if (!n.main) {
         line(w, text(n.calm, 15, { weight: "semibold", lines: 2 }));
       } else {
-        w.url = n.main.url;
+        link(w, n.main.url);
         line(w, text((n.isNow ? COPY.now : COPY.next) + " · " + n.main.time, 11, { weight: "bold" }));
         line(w, text(n.main.title, 15, { weight: "semibold" }));
         if (!ctx.note && !n.isNow) line(w, timer(n.main.startMs, 13));
@@ -306,7 +313,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
     /** One short line: a refused key says only that; old data keeps the item (no room for a second line). */
     const nextInline: Renderer = (w, d, ctx) => {
       const n = nextOf(d);
-      if (n.main) w.url = n.main.url;
+      if (n.main) link(w, n.main.url);
       w.addText(ctx.note === COPY.refused ? COPY.refusedShort : n.main ? (n.isNow ? COPY.now : COPY.next) + " · " + n.main.title : n.calm);
     };
 
@@ -324,7 +331,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
           // a narrow column (the board) has no room for both: the item on now shows the pill in place of its time
           ...(it === now ? [pill(COPY.now, 11), ...(compact ? [] : [gap(6), meta(it.time)])] : [meta(it.time, it.done)]),
         ]);
-        r.url = it.url;
+        link(r, it.url);
       });
     };
     const todayMedium: Renderer = (w, d, ctx) => {
@@ -341,10 +348,10 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
     /** A deadline or an exam as one kind of row: extra is "משקל N" or "מועד X". */
     const deadlineFace = (x: WidgetDeadline) => ({ title: x.label, course: x.course, extra: COPY.weight + " " + x.weight, color: x.color, when: x.when, urgent: x.urgent, url: x.url });
     const examFace = (x: WidgetExam) => ({ title: COPY.exam, course: x.course, extra: COPY.moed + " " + x.moed, color: x.color, when: x.when, urgent: false, url: x.url });
-    /** Up to cap deadlines, then exams: the given number, or (fill) as many as leave room. */
-    const deadlinesSection = (c: SContainer, d: WidgetPayload, cap: number, exams: number | "fill", compact?: boolean) => {
+    /** Up to cap deadlines, then up to exams exams. */
+    const deadlinesSection = (c: SContainer, d: WidgetPayload, cap: number, exams: number, compact?: boolean) => {
       const ds = d.deadlines.slice(0, cap);
-      const ex = d.exams.slice(0, exams === "fill" ? cap - ds.length : exams);
+      const ex = d.exams.slice(0, exams);
       header(c, COPY.deadlines, null, more(d.deadlines.length - ds.length));
       if (!ds.length && !ex.length) return line(c, text(COPY.noDeadlines, 15, { weight: "semibold" }));
       const list = [...ds.map(deadlineFace), ...ex.map(examFace)];
@@ -356,7 +363,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
             line(k, meta(x.course + " · " + x.extra));
           }), gap(8), when(x.when, x.urgent)]
           : [bar(x.color, 16), gap(6), text(x.title, 15, { weight: "medium" }), gap(6), meta(x.course), gap(null), meta(x.extra), gap(8), when(x.when, x.urgent)]);
-        r.url = x.url;
+        link(r, x.url);
       });
     };
     /** The soonest deadline (else the next exam) and how many more deadlines follow. */
@@ -369,7 +376,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
         line(w, text(COPY.noDeadlines, 15, { weight: "semibold", lines: 2 }));
         return void w.addSpacer(null);
       }
-      w.url = x.url;
+      link(w, x.url);
       w.addSpacer(null);
       row(w, [bar(x.color, 38), gap(8), col((c) => {
         line(c, text(x.title, 17, { weight: "semibold" }));
@@ -379,8 +386,11 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       line(w, x.urgent ? pill(x.when, 13) : text(x.when, 15, { weight: "semibold" }));
       w.addSpacer(null);
     };
+    /** Three rows (two under a note): with an exam ahead the last row is the next exam; exams fill rows deadlines leave. */
     const deadlinesMedium: Renderer = (w, d, ctx) => {
-      deadlinesSection(w, d, ctx.note ? 2 : 3, "fill");
+      const rows = ctx.note ? 2 : 3;
+      const ds = Math.min(d.deadlines.length, d.exams.length ? rows - 1 : rows);
+      deadlinesSection(w, d, ds, rows - ds);
       w.addSpacer(null);
     };
     const deadlinesLarge: Renderer = (w, d, ctx) => {
@@ -422,7 +432,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       r.bottomAlignContent();
     };
     const weekSmall: Renderer = (w, d, ctx) => {
-      w.url = d.links.app;
+      link(w, d.links.app);
       header(w, COPY.week);
       weekNumbers(w, d, 100);
       w.addSpacer(null);
@@ -431,7 +441,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       if (streak) line(w, text(streak, 13, { weight: "semibold" }));
     };
     const weekMedium: Renderer = (w, d) => {
-      w.url = d.links.app;
+      link(w, d.links.app);
       header(w, COPY.week, null, streakOf(d));
       w.addSpacer(null);
       // the numbers column is flexible (its lines end in spacers): it takes the free space, the bars sit at the end
@@ -439,21 +449,22 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       w.addSpacer(null);
     };
     /** The numbers with taller day bars, then this week's reading: anchored to the top. */
-    const weekLarge: Renderer = (w, d) => {
-      w.url = d.links.app;
+    const weekLarge: Renderer = (w, d, ctx) => {
+      link(w, d.links.app);
       header(w, COPY.week, null, streakOf(d));
       w.addSpacer(6);
       row(w, [col((c) => weekNumbers(c, d, 130)), gap(16), col((c) => dayBars(c, d, 80))]).bottomAlignContent();
       if (d.reading.length) {
         w.addSpacer(20);
-        readingSection(w, d, 5);
+        // a note takes the last line
+        readingSection(w, d, ctx.note ? 4 : 5);
       }
       w.addSpacer(null);
     };
-    /** Lock Screen circle: a white ring drawn on a transparent image (iOS tints it), the hours inside. */
+    /** Lock Screen circle: a white ring drawn on a transparent image (iOS tints it), the hours inside; old data at half strength. */
     const weekCircle: Renderer = (w, d, ctx) => {
       w.addAccessoryWidgetBackground = true;
-      w.url = d.links.app;
+      link(w, d.links.app);
       const S = 60;
       const lw = 6;
       const rad = (S - lw) / 2;
@@ -461,8 +472,9 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       dc.size = new Size(S, S);
       dc.opaque = false;
       dc.respectScreenScale = true;
+      const strength = ctx.note === COPY.old ? 0.5 : 1;
       dc.setLineWidth(lw);
-      dc.setStrokeColor(new Color("#ffffff", 0.3));
+      dc.setStrokeColor(new Color("#ffffff", 0.3 * strength));
       dc.strokeEllipse(new Rect(lw / 2, lw / 2, S - lw, S - lw));
       const goal = goalOf(d);
       const frac = goal ? Math.min(1, d.week.done / goal) : 0;
@@ -478,11 +490,11 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
         path.move(pts[0]);
         path.addLines(pts.slice(1));
         dc.addPath(path);
-        dc.setStrokeColor(Color.white());
+        dc.setStrokeColor(new Color("#ffffff", strength));
         dc.strokePath();
       }
       dc.setFont(font(17, "bold"));
-      dc.setTextColor(Color.white());
+      dc.setTextColor(new Color("#ffffff", strength));
       dc.setTextAlignedCenter();
       // a refused key: the ring of the last good data, "!" in the centre
       dc.drawTextInRect(ctx.note === COPY.refused ? "!" : hours(d.week.done), new Rect(0, S / 2 - 11, S, 22));
@@ -499,7 +511,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       box.backgroundColor = P.surface;
       box.cornerRadius = 12;
       box.setPadding(10, 12, 10, 12);
-      box.url = url;
+      link(box, url);
       box.addSpacer(null);
       row(box, [text(title, 15, { weight: "semibold" }), gap(null), ...(count ? [text(String(count), 15, { weight: "bold" })] : [])]);
       box.addSpacer(null);
@@ -511,7 +523,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       row(w, [tile(COPY.focus, d.links.focus), gap(8), tile(COPY.cards, d.links.study, d.counts.cards)]);
     };
     const actionsSmall: Renderer = (w, d) => {
-      w.url = d.links.focus;
+      link(w, d.links.focus);
       line(w, meta(d.dateLabel));
       w.addSpacer(null);
       line(w, text(COPY.focus, 17, { weight: "bold" }));
@@ -523,7 +535,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
       line(c, text(COPY.reading, 13, { weight: "bold", color: P.soft }));
       c.addSpacer(6);
       rows(c, d.reading.slice(0, cap), (x) => {
-        row(c, [bar(x.color, 16), gap(6), text(x.label, 15, { weight: "medium" }), gap(null), meta(x.course)]).url = x.url;
+        link(row(c, [bar(x.color, 16), gap(6), text(x.label, 15, { weight: "medium" }), gap(null), meta(x.course)]), x.url);
       });
     };
     /** Three columns: today | deadlines and exams | the week and this week's reading. */
@@ -573,7 +585,9 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
 
     // ---- draw ----
     const { data, note } = await load();
+    refused = note === COPY.refused;
     widget = new ListWidget();
+    if (refused) widget.url = cfg.origin + "/settings#widgets";
     if (!lock) {
       widget.backgroundColor = P.bg;
       widget.setPadding(14, 16, 14, 16);
@@ -588,7 +602,7 @@ export async function widgetRun(cfg: { origin: string; key: string; loader?: num
         row(widget, [gap(null), text("!", 20, { weight: "bold" }), gap(null)]);
       } else line(widget, text(note || COPY.offline, 13, { weight: "semibold", lines: 3 }));
     } else {
-      widget.url = data.links.app;
+      link(widget, data.links.app);
       render(widget, data, { family, lock, note });
       if (note && !lock) line(widget, text(note, 11, { color: P.soft, lines: 2 }));
     }

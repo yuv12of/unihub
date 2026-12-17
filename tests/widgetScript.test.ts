@@ -406,6 +406,27 @@ describe("widget script: deadlines", () => {
     expect(rowOf(w, "בחינה").url).toBe(p.exams[0].url);
   });
 
+  it("deadlines, medium with three deadlines and an exam: two deadlines, then the next exam last", async () => {
+    const p = payload();
+    const { w } = await draw({ family: "medium", param: "deadlines", language: "he" });
+    expect(listRows(w)).toHaveLength(3);
+    const t = texts(w);
+    expect(t).toEqual(expect.arrayContaining([p.deadlines[0].label, p.deadlines[1].label, "בחינה", MORE(1)]));
+    expect(t).not.toContain(p.deadlines[2].label);
+    expect(t.indexOf(p.deadlines[1].label)).toBeLessThan(t.indexOf("בחינה"));
+    expect(rowOf(w, "בחינה").url).toBe(p.exams[0].url);
+    uninstallScriptable();
+    // no exam: three deadlines
+    const none = await draw({ family: "medium", param: "deadlines", response: ok({ ...p, exams: [] }) });
+    expect(p.deadlines.every((d) => texts(none.w).includes(d.label))).toBe(true);
+    uninstallScriptable();
+    // one deadline: the exams fill the rest
+    const two = { ...p, deadlines: p.deadlines.slice(0, 1), exams: [p.exams[0], { ...p.exams[0], course: "אלגברה", moed: "ב" }] };
+    const one = await draw({ family: "medium", param: "deadlines", response: ok(two) });
+    expect(listRows(one.w)).toHaveLength(3);
+    expect(texts(one.w).filter((x) => x === "בחינה")).toHaveLength(2);
+  });
+
   it("deadlines, large: six deadlines and the exams", async () => {
     const p = longPayload();
     const { w } = await draw({ family: "large", param: "deadlines", response: ok(p) });
@@ -501,13 +522,37 @@ describe("widget script: week", () => {
     const w = s.widget();
     expect(drawn).toEqual(["!"]);
     expect(nodes(w).filter((n) => n.type === "image")).toHaveLength(1);
-    expect(w.url).toBe(`${ORIGIN}/`);
+    expect(w.url).toBe(`${ORIGIN}/settings#widgets`);
     uninstallScriptable();
     drawn.length = 0;
     installScriptable({ family: "accessoryCircular", param: "week", now: NOW, response: ok() });
     spyDrawText(drawn);
     await widgetRun({ origin: ORIGIN, key: KEY });
     expect(drawn).toEqual(["10.3"]);
+  });
+
+  it("week circle with old data: the ring and the hours at half strength", async () => {
+    const alphas = async (opts: Opts) => {
+      const calls: [string, number][] = [];
+      installScriptable({ family: "accessoryCircular", param: "week", now: NOW, response: ok(), ...opts });
+      const Real = (globalThis as unknown as { DrawContext: new () => object }).DrawContext;
+      vi.stubGlobal("DrawContext", new Proxy(Real, {
+        construct(t, a) {
+          const dc = Reflect.construct(t, a) as Record<string, (...x: unknown[]) => unknown>;
+          return new Proxy(dc, {
+            get: (o, k) => (k === "setStrokeColor" || k === "setTextColor" ? (c: { alpha: number }) => (calls.push([k, c.alpha]), o[k](c)) : o[k as string]),
+            set: (o, k, v) => ((o[k as string] = v), true),
+          });
+        },
+      }));
+      await widgetRun({ origin: ORIGIN, key: KEY });
+      uninstallScriptable();
+      return calls;
+    };
+    const fresh = await alphas({});
+    expect(fresh).toEqual([["setStrokeColor", 0.3], ["setStrokeColor", 1], ["setTextColor", 1]]);
+    const stale = await alphas({ response: "offline", files: cached(NOW - 4 * HOUR) });
+    expect(stale).toEqual([["setStrokeColor", 0.15], ["setStrokeColor", 0.5], ["setTextColor", 0.5]]);
   });
 
   it("week, Lock Screen circle: a drawn ring on the accessory background", async () => {
@@ -930,5 +975,44 @@ describe("widget script: the visual pass", () => {
       expect(texts(bars), language).toEqual(days[language]);
       uninstallScriptable();
     }
+  });
+});
+
+describe("widget script: final review", () => {
+  const SETTINGS = `${ORIGIN}/settings#widgets`;
+  const refused = { status: 401, body: { error: "unauthorized" } };
+
+  it("a refused key: the whole widget opens Settings, no row links", async () => {
+    for (const [family, param] of [["small", "next"], ["medium", "next"], ["medium", "today"], ["medium", "actions"], ["large", "deadlines"], ["accessoryCircular", "week"], ["accessoryRectangular", "next"]]) {
+      for (const files of [cached(NOW - 10 * MIN), undefined]) {
+        const { w } = await draw({ family, param, response: refused, files });
+        const label = `${param} ${family} ${files ? "cache" : "no cache"}`;
+        expect(w.url, label).toBe(SETTINGS);
+        expect(urls(w), label).toEqual([SETTINGS]);
+        uninstallScriptable();
+      }
+    }
+  });
+
+  it("only Hebrew and Arabic devices count as right-to-left", async () => {
+    const order = (w: FakeNode) => rowOf(w, TITLES[1]).children.map((c) => c.type);
+    const table: [string, boolean][] = [["he", true], ["he-IL", true], ["ar", true], ["ar-EG", true], ["fa", false], ["ur", false], ["yi", false], ["en", false], ["de-DE", false]];
+    for (const [language, rtl] of table) {
+      const { w } = await draw({ language });
+      expect(order(w), language).toEqual(rtl ? ["stack", "spacer", "text", "spacer"] : ["spacer", "text", "spacer", "stack"]);
+      uninstallScriptable();
+    }
+  });
+
+  it("week, large: five reading rows, four under a note", async () => {
+    const p = longPayload();
+    expect(p.reading.length).toBeGreaterThan(5);
+    const count = (w: FakeNode) => p.reading.filter((r) => textNode(w, r.label)).length;
+    const fresh = await draw({ family: "large", param: "week", response: ok(p) });
+    expect(count(fresh.w)).toBe(5);
+    uninstallScriptable();
+    const old = await draw({ family: "large", param: "week", response: "offline", files: { [PAYLOAD_CACHE]: JSON.stringify({ ...p, at: new Date(NOW - 4 * HOUR).toISOString() }) } });
+    expect(texts(old.w)).toContain(OLD);
+    expect(count(old.w)).toBe(4);
   });
 });
