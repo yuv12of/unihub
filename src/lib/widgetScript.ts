@@ -214,7 +214,8 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
         if (i) c.addSpacer(6);
         draw(x);
       });
-    const more = (n: number) => (n > 0 ? "+" + n : null);
+    /** "+N", isolated left to right (U+2066…U+2069, as lib/time does) so a Hebrew line does not draw it as "N+". */
+    const more = (n: number) => (n > 0 ? "\u2066+" + n + "\u2069" : null);
     /** Minutes as hours with at most one decimal: 620 → "10.3". */
     const hours = (minutes: number) => String(Math.round(minutes / 6) / 10);
 
@@ -247,12 +248,14 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       line(w, text(calm, 17, { weight: "semibold", lines: 2 }));
       w.addSpacer(null);
     };
-    const mainBlock = (w: SWidget, main: WidgetItem, isNow: boolean, lines: number) => {
+    /** The hero: the label, then the title at size (17, or 20 on large) in lines lines, then the time and countdown. */
+    const mainBlock = (w: SWidget, main: WidgetItem, isNow: boolean, lines: number, size = 17) => {
       w.url = main.url;
       // medium has room for one line less: the time sits beside the label
       row(w, [label(isNow), ...(lines === 1 ? [gap(6), meta(main.time)] : []), gap(null)]);
       w.addSpacer(6);
-      row(w, [bar(main.color, 18 * lines), gap(6), text(main.title, 15, { weight: "semibold", lines }), gap(null)]);
+      // the bar is one line tall: a title that fits one line must not sit beside a bar twice its height
+      row(w, [bar(main.color, Math.round(size * 1.2)), gap(6), text(main.title, size, { weight: "semibold", lines }), gap(null)]);
       w.addSpacer(3);
       if (lines > 1) line(w, meta(main.time));
       if (!isNow) line(w, timer(main.startMs, 13));
@@ -273,6 +276,19 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
         r.url = it.url;
         w.addSpacer(3);
       }
+    };
+    /** The main item, then the rest of the day under it: anchored to the top. */
+    const nextLarge: Renderer = (w, d) => {
+      const n = nextOf(d);
+      if (!n.main) return calmBlock(w, d, n.calm);
+      mainBlock(w, n.main, n.isNow, 2, 20);
+      if (n.after.length) {
+        w.addSpacer(16);
+        rows(w, n.after.slice(0, 6), (it) => {
+          row(w, [bar(it.color, 16), gap(6), text(it.title, 15, { weight: "medium" }), gap(null), meta(it.time)]).url = it.url;
+        });
+      }
+      w.addSpacer(null);
     };
     const nextRect: Renderer = (w, d, ctx) => {
       const n = nextOf(d);
@@ -295,7 +311,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
 
     // ---- today ----
     /** The day in time order: the item on now carries the pill, done items are ticked and quiet. */
-    const todaySection = (c: SContainer, d: WidgetPayload, cap: number, links: boolean) => {
+    const todaySection = (c: SContainer, d: WidgetPayload, cap: number, compact?: boolean) => {
       const n = nextOf(d);
       const { shown, after } = d.state === "normal" ? windowOf(d.items, cap) : { shown: [], after: 0 };
       header(c, COPY.today, d.dateLabel, more(after));
@@ -304,17 +320,18 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       rows(c, shown, (it) => {
         const r = row(c, [
           bar(it.color, 16), gap(6), ...(it.done ? [meta(COPY.tick), gap(4)] : []), text(it.title, 15, { weight: "medium", dim: it.done }), gap(null),
-          ...(it === now ? [pill(COPY.now, 11), gap(6)] : []), meta(it.time, it.done),
+          // a narrow column (the board) has no room for both: the item on now shows the pill in place of its time
+          ...(it === now ? [pill(COPY.now, 11), ...(compact ? [] : [gap(6), meta(it.time)])] : [meta(it.time, it.done)]),
         ]);
-        if (links) r.url = it.url;
+        r.url = it.url;
       });
     };
     const todayMedium: Renderer = (w, d, ctx) => {
-      todaySection(w, d, ctx.note ? 2 : 3, true);
+      todaySection(w, d, ctx.note ? 2 : 3);
       w.addSpacer(null);
     };
     const todayLarge: Renderer = (w, d, ctx) => {
-      todaySection(w, d, ctx.note ? 6 : 7, true);
+      todaySection(w, d, ctx.note ? 6 : 7);
       w.addSpacer(null);
     };
 
@@ -324,16 +341,20 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     const deadlineFace = (x: WidgetDeadline) => ({ title: x.label, course: x.course, extra: COPY.weight + " " + x.weight, color: x.color, when: x.when, urgent: x.urgent, url: x.url });
     const examFace = (x: WidgetExam) => ({ title: COPY.exam, course: x.course, extra: COPY.moed + " " + x.moed, color: x.color, when: x.when, urgent: false, url: x.url });
     /** Up to cap deadlines, then exams: the given number, or (fill) as many as leave room. */
-    const deadlinesSection = (c: SContainer, d: WidgetPayload, cap: number, exams: number | "fill") => {
+    const deadlinesSection = (c: SContainer, d: WidgetPayload, cap: number, exams: number | "fill", compact?: boolean) => {
       const ds = d.deadlines.slice(0, cap);
       const ex = d.exams.slice(0, exams === "fill" ? cap - ds.length : exams);
       header(c, COPY.deadlines, null, more(d.deadlines.length - ds.length));
       if (!ds.length && !ex.length) return line(c, text(COPY.noDeadlines, 15, { weight: "semibold" }));
       const list = [...ds.map(deadlineFace), ...ex.map(examFace)];
       rows(c, list, (x) => {
-        const r = row(c, [
-          bar(x.color, 16), gap(6), text(x.title, 15, { weight: "medium" }), gap(6), meta(x.course), gap(null), meta(x.extra), gap(8), when(x.when, x.urgent),
-        ]);
+        // a narrow column (the board): course and weight go under the title, the row keeps only when at its end
+        const r = row(c, compact
+          ? [bar(x.color, 34), gap(6), col((k) => {
+            line(k, text(x.title, 15, { weight: "medium" }));
+            line(k, meta(x.course + " · " + x.extra));
+          }), gap(8), when(x.when, x.urgent)]
+          : [bar(x.color, 16), gap(6), text(x.title, 15, { weight: "medium" }), gap(6), meta(x.course), gap(null), meta(x.extra), gap(8), when(x.when, x.urgent)]);
         r.url = x.url;
       });
     };
@@ -375,10 +396,14 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       line(c, meta(COPY.outOf + " " + hours(goal) + " " + COPY.hours));
       c.addSpacer(6);
       const fill = d.week.done > 0 ? Math.max(6, Math.round(width * Math.min(1, d.week.done / goal))) : 0;
-      const track = row(c, fill ? [block(fill, 6, P.ink, 3), gap(null)] : [gap(null)]);
-      track.size = new Size(width, 6);
-      track.backgroundColor = P.rule;
-      track.cornerRadius = 3;
+      // the track sits in a line of its own so it hugs the start edge (a stack of fixed size would be centred)
+      line(c, (s) => {
+        const track = row(s, fill ? [block(fill, 6, P.ink, 3), gap(null)] : [gap(null)]);
+        track.size = new Size(width, 6);
+        track.backgroundColor = P.rule;
+        track.cornerRadius = 3;
+        return track;
+      });
     };
     /** Seven bars, Sunday first; height by minutes, an empty day a 2-pt stub; today in ink. */
     const dayBars = (c: SContainer, d: WidgetPayload, height: number) => {
@@ -410,6 +435,18 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       w.addSpacer(null);
       // the numbers column is flexible (its lines end in spacers): it takes the free space, the bars sit at the end
       row(w, [col((c) => weekNumbers(c, d, 110)), gap(12), col((c) => dayBars(c, d, 48))]).bottomAlignContent();
+      w.addSpacer(null);
+    };
+    /** The numbers with taller day bars, then this week's reading: anchored to the top. */
+    const weekLarge: Renderer = (w, d) => {
+      w.url = d.links.app;
+      header(w, COPY.week, null, streakOf(d));
+      w.addSpacer(6);
+      row(w, [col((c) => weekNumbers(c, d, 130)), gap(16), col((c) => dayBars(c, d, 80))]).bottomAlignContent();
+      if (d.reading.length) {
+        w.addSpacer(20);
+        readingSection(w, d, 5);
+      }
       w.addSpacer(null);
     };
     /** Lock Screen circle: a white ring drawn on a transparent image (iOS tints it), the hours inside. */
@@ -454,21 +491,23 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     };
 
     // ---- actions ----
+    /** A tap target: flexible spacers above and below its line make every tile take an equal share of the height. */
     const tile = (title: string, url: string, count?: number): Part => (s) => {
       const box = s.addStack();
+      box.layoutVertically();
       box.backgroundColor = P.surface;
       box.cornerRadius = 12;
-      box.setPadding(12, 12, 12, 12);
+      box.setPadding(10, 12, 10, 12);
       box.url = url;
-      row(box, [text(title, 15, { weight: "semibold" }), gap(null), ...(count ? [text(String(count), 17, { weight: "bold" })] : [])]);
+      box.addSpacer(null);
+      row(box, [text(title, 15, { weight: "semibold" }), gap(null), ...(count ? [text(String(count), 15, { weight: "bold" })] : [])]);
+      box.addSpacer(null);
       return box;
     };
     const actionsMedium: Renderer = (w, d) => {
-      w.addSpacer(null);
       row(w, [tile(COPY.log, d.links.log), gap(8), tile(COPY.add, d.links.add)]);
       w.addSpacer(8);
       row(w, [tile(COPY.focus, d.links.focus), gap(8), tile(COPY.cards, d.links.study, d.counts.cards)]);
-      w.addSpacer(null);
     };
     const actionsSmall: Renderer = (w, d) => {
       w.url = d.links.focus;
@@ -491,7 +530,7 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
       row(w, [
         col((c) => todaySection(c, d, ctx.note ? 7 : 8, true)),
         gap(16),
-        col((c) => deadlinesSection(c, d, 4, 2)),
+        col((c) => deadlinesSection(c, d, 4, 2, true)),
         gap(16),
         col((c) => {
           header(c, COPY.week, null, streakOf(d));
@@ -508,10 +547,10 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
 
     /** Parameter → renderer per size. A size a widget does not have falls back to the nearest one it has. */
     const WIDGETS: Record<string, Record<string, Renderer>> = {
-      next: { small: nextSmall, medium: nextMedium, accessoryRectangular: nextRect, accessoryInline: nextInline },
+      next: { small: nextSmall, medium: nextMedium, large: nextLarge, accessoryRectangular: nextRect, accessoryInline: nextInline },
       today: { medium: todayMedium, large: todayLarge },
       deadlines: { small: deadlinesSmall, medium: deadlinesMedium, large: deadlinesLarge },
-      week: { small: weekSmall, medium: weekMedium, accessoryCircular: weekCircle },
+      week: { small: weekSmall, medium: weekMedium, large: weekLarge, accessoryCircular: weekCircle },
       actions: { small: actionsSmall, medium: actionsMedium },
       board: { extraLarge: board },
     };
@@ -542,7 +581,11 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     widget.refreshAfterDate = new Date(Math.min(nowMs + 15 * MIN, ...bounds));
     if (!data) {
       if (family === "accessoryInline") widget.addText(note === COPY.refused ? COPY.refusedShort : note || COPY.offline);
-      else line(widget, text(note || COPY.offline, 13, { weight: "semibold", lines: 3 }));
+      else if (family === "accessoryCircular" && note === COPY.refused) {
+        // as the ring does with a refused key: "!" in the centre, here with no ring to draw
+        widget.addAccessoryWidgetBackground = true;
+        row(widget, [gap(null), text("!", 20, { weight: "bold" }), gap(null)]);
+      } else line(widget, text(note || COPY.offline, 13, { weight: "semibold", lines: 3 }));
     } else {
       widget.url = data.links.app;
       render(widget, data, { family, lock, note });
@@ -553,10 +596,10 @@ export async function widgetRun(cfg: { origin: string; key: string }): Promise<v
     family = "small";
     widget = new ListWidget();
     const t = widget.addText(COPY.broken);
-    t.font = Font.semiboldSystemFont(14);
+    t.font = Font.semiboldSystemFont(15);
     widget.addSpacer(4);
     const m = widget.addText(String((e && (e as Error).message) || e));
-    m.font = Font.systemFont(10);
+    m.font = Font.systemFont(11);
     m.lineLimit = 4;
   }
 
