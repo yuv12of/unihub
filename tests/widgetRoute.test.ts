@@ -11,7 +11,9 @@ const KEY = "ab12".repeat(12);
 const call = (headers: Record<string, string> = {}) => GET(new Request("https://unihub.example/api/widget", { headers }));
 
 describe("GET /api/widget", () => {
-  beforeEach(() => vi.mocked(loadWidget).mockReset());
+  beforeEach(() => {
+    vi.mocked(loadWidget).mockReset();
+  });
 
   it("401 without a key", async () => {
     const res = await call();
@@ -34,8 +36,8 @@ describe("GET /api/widget", () => {
   });
 
   it("503 unavailable when loading throws", async () => {
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(loadWidget).mockRejectedValue(new Error("down"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await call({ authorization: `Bearer ${KEY}` });
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "unavailable" });
