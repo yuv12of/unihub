@@ -3,10 +3,11 @@ import { widgetPayload, type WidgetExtras, type WidgetPayload } from "@/lib/widg
 
 type WidgetFeed = Omit<PrivateFeed, "mails" | "subscriptions"> & { readings: WidgetExtras["readings"] };
 
-/** Loads the user's widget feed through the widget key and returns the ready-to-draw payload (null for an unknown key). */
+/** Loads the user's widget feed through the widget key and returns the ready-to-draw payload (null for an unknown key; throws when the backend fails). */
 export async function loadWidget(token: string, origin: string): Promise<WidgetPayload | null> {
   const { data, error } = await anonClient().rpc("widget_feed", { p_token: token });
-  if (error || !data) return null;
+  if (error) throw new Error(`widget_feed failed: ${error.message}`);
+  if (!data) return null;
   const feed = data as WidgetFeed;
   const rest = await restForFeed(feed);
   const built = buildFromFeed(feed, rest);

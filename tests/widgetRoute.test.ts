@@ -33,6 +33,16 @@ describe("GET /api/widget", () => {
     expect(await res.json()).toEqual({ error: "unauthorized" });
   });
 
+  it("503 unavailable when loading throws", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(loadWidget).mockRejectedValue(new Error("down"));
+    const res = await call({ authorization: `Bearer ${KEY}` });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "unavailable" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    spy.mockRestore();
+  });
+
   it("200 with the payload, no-store, and the request origin", async () => {
     const payload = { v: 1, at: "x" };
     vi.mocked(loadWidget).mockResolvedValue(payload as never);

@@ -18,9 +18,12 @@ const feed = {
 describe("loadWidget", () => {
   beforeEach(() => rpc.mockReset());
 
-  it("null on RPC error or empty data", async () => {
+  it("rejects on an RPC error (not a refused key)", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "x" } });
-    expect(await loadWidget("k", "https://a")).toBeNull();
+    await expect(loadWidget("k", "https://a")).rejects.toThrow("x");
+  });
+
+  it("null when there is no error and no data (unknown key)", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: null });
     expect(await loadWidget("k", "https://a")).toBeNull();
   });

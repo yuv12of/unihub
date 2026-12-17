@@ -13,7 +13,13 @@ export async function GET(req: Request) {
   const h = req.headers;
   const host = h.get("host");
   const origin = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : new URL(req.url).origin;
-  const payload = await loadWidget(token, origin);
+  let payload;
+  try {
+    payload = await loadWidget(token, origin);
+  } catch (e) {
+    console.error("widget feed failed", e);
+    return Response.json({ error: "unavailable" }, { status: 503, headers: NO_STORE });
+  }
   if (!payload) return unauthorized();
   return Response.json(payload, { headers: NO_STORE });
 }
