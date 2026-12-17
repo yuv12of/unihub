@@ -96,6 +96,19 @@ export function parseDates(text: string, referenceIso: string): { iso: string; i
 const TIME_RANGE = /([01]?\d|2[0-3]):([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-3]):([0-5]\d)/;
 const hhmm = (h: string, m: string) => `${h.padStart(2, "0")}:${m}`;
 
+/**
+ * Start and end of a "18:00-21:00" range. The OCR of the university's (right-to-left) letters often
+ * writes it in visual order, "21:00-18:00"; a meeting can't end before it starts, so the earlier time is the start.
+ */
+function hours(m: RegExpMatchArray): { start: string; end: string } {
+  const a = hhmm(m[1], m[2]);
+  const b = hhmm(m[3], m[4]);
+  return a <= b ? { start: a, end: b } : { start: b, end: a };
+}
+
+/** "מפגש חלופי יתקיים ב:" / "מפגשים חלופיים יתקיימו ב:": the heading of a letter's replacement list. */
+const REPLACEMENT_HEADING = /מפגש(?:ים)?\s+חלופי(?:ים)?\s+(?:י|ת)?תקיימו?/;
+
 const he = (iso: string) => iso.slice(8, 10).replace(/^0/, "") + "/" + iso.slice(5, 7).replace(/^0/, "");
 
 /**
@@ -199,42 +212,42 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
   // 2. Tutorial cancelled / moved.
   if (/ביטול מפגש|מפגש.{0,10}(בוטל|יבוטל|נדחה)|שינוי (מועד|במועד) (ה)?מפגש|מפגש חלופי/.test(all)) {
     const source = pdfText || mail.body || "";
-    const dates = parseDates(source, mail.date).filter((d) => d.iso > mail.date.slice(0, 10));
+    // A letter can cancel several meetings and set several replacements, so every date is read, not just the first.
+    const seen = new Set<string>();
+    const dates = parseDates(source, mail.date).filter((d) => d.iso > mail.date.slice(0, 10) && !seen.has(d.iso) && seen.add(d.iso));
     const known = (iso: string) =>
       tutorials.find((t) => t.kind === "tutorial" && t.date === iso && (!code || !t.course_code || t.course_code === code));
-    const cancelled = dates.find((d) => known(d.iso));
     const timeAfter = (d: { index: number }) => source.slice(d.index, d.index + 80).match(TIME_RANGE);
-    const replacement = dates.find((d) => d.iso !== cancelled?.iso && !known(d.iso) && timeAfter(d));
+    // The university's letter lists the cancelled meetings first, then "מפגשים חלופיים יתקיימו ב:" and the
+    // replacements; that heading decides. Without it, a date already in the calendar is the cancelled one.
+    const heading = source.search(REPLACEMENT_HEADING);
+    const cancelled =
+      heading >= 0 ? dates.filter((d) => d.index < heading) : dates.filter((d) => known(d.iso));
+    const replacements = (
+      heading >= 0 ? dates.filter((d) => d.index > heading) : dates.filter((d) => !known(d.iso))
+    ).filter((d) => timeAfter(d));
     const name = code ? ` ב${themeOf(courses, code).short}` : "";
-    if (cancelled) {
-      const t = known(cancelled.iso)!;
+    for (const c of cancelled) {
       result.updates.push({
         kind: "tutorial_cancel",
-        title: `מפגש ההנחיה${name} ב־${he(cancelled.iso)} בוטל`,
+        title: `מפגש ההנחיה${name} ב־${he(c.iso)} בוטל`,
         detail: "סומן כמבוטל בלוח השנה, והזמן התפנה ללימוד.",
-        payload: { date: cancelled.iso, course_code: t.course_code ?? code },
+        payload: { date: c.iso, course_code: known(c.iso)?.course_code ?? code },
         auto: true,
       });
     }
-    if (replacement) {
-      const near = timeAfter(replacement);
-      if (near) {
-        result.updates.push({
-          kind: "tutorial_new",
-          title: `מפגש חלופי${name} ב־${he(replacement.iso)}, ${range(hhmm(near[1], near[2]), hhmm(near[3], near[4]))}`,
-          detail: "נוסף ללוח השנה.",
-          payload: {
-            date: replacement.iso,
-            start: hhmm(near[1], near[2]),
-            end: hhmm(near[3], near[4]),
-            course_code: code,
-            title: `מפגש הנחיה (חלופי)${name}`,
-          },
-          auto: true,
-        });
-      }
+    for (const r of replacements) {
+      const { start, end } = hours(timeAfter(r)!);
+      result.updates.push({
+        kind: "tutorial_new",
+        title: `מפגש חלופי${name} ב־${he(r.iso)}, ${range(start, end)}`,
+        detail: "נוסף ללוח השנה.",
+        payload: { date: r.iso, start, end, course_code: code, title: `מפגש הנחיה (חלופי)${name}` },
+        auto: true,
+      });
     }
-    if (!cancelled && !replacement)
+    const list = (ds: { iso: string }[]) => ds.map((d) => he(d.iso)).join(" ו־");
+    if (!cancelled.length && !replacements.length)
       result.updates.push({
         kind: "info",
         title: `שינוי במפגש הנחיה${name}`,
@@ -242,9 +255,15 @@ export function runMailRules(mail: MailInput, tutorials: TutorialLike[], today: 
         payload: { subject: short(subject, 120) },
       });
     result.category ??= "קורס";
-    result.summary ??= cancelled
-      ? `מפגש ההנחיה${name} ב־${he(cancelled.iso)} בוטל${replacement ? `, מפגש חלופי ב־${he(replacement.iso)}` : ""}.`
-      : `הודעה על שינוי במפגש הנחיה${name}.`;
+    const many = cancelled.length > 1;
+    const repl = replacements.length
+      ? `, ${replacements.length > 1 ? "מפגשים חלופיים" : "מפגש חלופי"} ב־${list(replacements)}`
+      : "";
+    result.summary ??= cancelled.length
+      ? `${many ? "מפגשי" : "מפגש"} ההנחיה${name} ב־${list(cancelled)} ${many ? "בוטלו" : "בוטל"}${repl}.`
+      : replacements.length
+        ? `${replacements.length > 1 ? "מפגשים חלופיים" : "מפגש חלופי"}${name} ב־${list(replacements)}.`
+        : `הודעה על שינוי במפגש הנחיה${name}.`;
   }
 
   // 3. Assignment checked: grade from the attached letter.
