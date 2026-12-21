@@ -101,9 +101,30 @@
   --color-rule-strong: var(--rule-strong);
   --color-highlight: var(--highlight);
   --color-highlight-ink: var(--highlight-ink);
-  --color-accent: var(--accent-bg);
   --color-primary: var(--accent-bg);
   --color-primary-foreground: var(--on-accent);
+  /* shadcn/ui names, bridged onto the tokens above (palettes, styles and themes drive them) */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-secondary: var(--shadcn-hover);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--shadcn-hover);
+  --color-muted-foreground: var(--ink-soft);
+  --color-accent: var(--shadcn-hover);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --color-border: var(--rule);
+  --color-input: var(--rule-strong);
+  --color-ring: var(--ink);
+  --color-chart-1: var(--c-blue);
+  --color-chart-2: var(--c-green);
+  --color-chart-3: var(--c-purple);
+  --color-chart-4: var(--c-orange);
+  --color-chart-5: var(--c-teal);
   --color-on-accent: var(--on-accent);
   --color-ok: var(--ok);
   --color-bad: var(--bad);
@@ -147,6 +168,8 @@ body {
   --panel-radius: 14px;
   --panel-shadow: none;
   --page-bg: var(--bg);
+  /* shadcn's pale hover / muted surface */
+  --shadcn-hover: color-mix(in srgb, var(--rule) 60%, var(--surface));
   --display-face: var(--font-secular), var(--font-heebo), sans-serif;
   color-scheme: light;
   accent-color: var(--ink);
