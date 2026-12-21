@@ -140,7 +140,7 @@ export function SpotifyControls({
           <p className="truncate font-medium">{p?.title ?? "שום דבר לא מתנגן"}</p>
           <p className="truncate text-sm text-ink-soft">{p ? p.artist : sp?.device ? sp.device.name : "פתחו את Spotify באחד המכשירים"}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1" dir="ltr">
+        <div role="group" aria-label="שליטה בנגינה" className="flex shrink-0 items-center gap-1" dir="ltr">
           <button type="button" aria-label="הקודם" onClick={() => send({ cmd: "previous" })} className="grid size-9 place-items-center rounded-full hover:bg-rule/60">
             <Icon name="prev" className="size-4" />
           </button>
@@ -281,7 +281,7 @@ export function MusicBar() {
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 items-center gap-1" dir="ltr">
+          <div role="group" aria-label="שליטה בנגינה" className="flex shrink-0 items-center gap-1" dir="ltr">
             <button type="button" aria-label="הקודם" onClick={() => send({ cmd: "previous" })} className="hidden size-9 place-items-center rounded-full hover:bg-rule/60 sm:grid">
               <Icon name="prev" className="size-4" />
             </button>
