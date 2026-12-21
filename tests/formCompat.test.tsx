@@ -78,6 +78,16 @@ describe("form compatibility", () => {
     expect(screen.getByRole("combobox", { name: "wide" }).classList.contains("w-full")).toBe(true);
   });
 
+  it("select keeps room for its arrow when the caller sets padding", () => {
+    // callers pass px-2/px-3; the end padding must survive or the arrow covers the last letters
+    render(
+      <NativeSelect aria-label="city" className="rounded-lg px-3 py-2">
+        <NativeSelectOption value="1">ירושלים</NativeSelectOption>
+      </NativeSelect>,
+    );
+    expect(screen.getByRole("combobox", { name: "city" }).classList.contains("pe-8")).toBe(true);
+  });
+
   it("radio group posts the chosen value", () => {
     render(
       <form>

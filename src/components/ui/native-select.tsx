@@ -16,10 +16,12 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          "min-h-10 min-w-0 appearance-none rounded-lg border border-rule-strong bg-surface px-2 py-1.5 pe-8 text-ink transition-[color,border-color] outline-none hover:border-ink disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:min-h-9 data-[size=sm]:py-1",
+          "min-h-10 min-w-0 appearance-none rounded-lg border border-rule-strong bg-surface px-2 py-1.5 text-ink transition-[color,border-color] outline-none hover:border-ink disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:min-h-9 data-[size=sm]:py-1",
           "focus-visible:border-ink",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
-          className
+          className,
+          // after the caller's px-*: room for the arrow at the inline end
+          "pe-8"
         )}
         {...props}
       />

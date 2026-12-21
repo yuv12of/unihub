@@ -33,7 +33,7 @@ export function ChapterJump({ chapters, current, onPick }: { chapters: JumpChapt
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-0">
-        <Command>
+        <Command defaultValue={cur ? label(cur) : undefined}>
           <CommandInput placeholder="חיפוש פרק או מספר" />
           <CommandList>
             <CommandEmpty>אין פרק כזה</CommandEmpty>

@@ -66,4 +66,16 @@ describe("ChapterJump", () => {
     await waitFor(() => expect(screen.queryByPlaceholderText("חיפוש פרק או מספר")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
+
+  it("opens on the current chapter", async () => {
+    render(
+      <DirectionProvider dir="rtl">
+        <ChapterJump chapters={chapters} current={80} onPick={vi.fn()} />
+      </DirectionProvider>,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /פרק בדיקה 80/ })));
+    await screen.findByPlaceholderText("חיפוש פרק או מספר");
+    const selected = screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true");
+    expect(selected?.textContent).toContain("81. פרק בדיקה 80");
+  });
 });
