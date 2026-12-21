@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const ITEMS = ["תעודת זהות", "אישור זכאות / הזמנה לבחינה", "עטים (שניים לפחות)", "מחשבון, אם מותר", "דף נוסחאות, אם מותר", "מים ומשהו לאכול", "לצאת בזמן, עם מרווח"];
 
@@ -28,7 +29,7 @@ export function ExamKit({ day }: { day: number }) {
         {ITEMS.map((i) => (
           <li key={i}>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={done.includes(i)} onChange={() => toggle(i)} className="size-4 accent-[var(--bg)]" />
+              <Checkbox checked={done.includes(i)} onCheckedChange={() => toggle(i)} className="border-bg/60 bg-transparent data-[state=checked]:border-bg data-[state=checked]:bg-bg data-[state=checked]:text-ink" />
               <span className={done.includes(i) ? "line-through opacity-60" : ""}>{i}</span>
             </label>
           </li>

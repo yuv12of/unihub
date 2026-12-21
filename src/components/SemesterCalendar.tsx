@@ -26,6 +26,8 @@ import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
 import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
 import { vacationImpact, type Vacation } from "@/lib/vacation";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export type CalKind =
   "due" | "exam" | "study" | "event" | "tutorial" | "academic" | "routine";
@@ -1692,11 +1694,9 @@ function EventEditor({
                 className={field}
               />
               <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={allDay}
-                  onChange={(e) => setAllDay(e.target.checked)}
-                  className="size-4"
+                  onCheckedChange={(on) => setAllDay(on === true)}
                 />
                 כל היום
               </label>
@@ -1813,11 +1813,9 @@ function EventEditor({
             <>
               <Icon name="cap" className="size-4 text-ink-soft" />
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="blocks"
                   defaultChecked={item?.blocks ?? true}
-                  className="size-4"
                 />
                 לא לשבץ לימוד בזמן הזה
               </label>
@@ -1832,11 +1830,9 @@ function EventEditor({
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                   {people.map((p) => (
                     <label key={p.id} className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         name="invite"
                         value={p.id}
-                        className="size-4"
                       />
                       {p.name.split(" ")[0]}
                     </label>
@@ -1852,7 +1848,7 @@ function EventEditor({
             <legend className="px-1 text-ink-soft">
               השינוי או המחיקה חלים על
             </legend>
-            <div className="flex flex-col gap-1.5">
+            <RadioGroup value={scope} onValueChange={(v) => setScope(v as typeof scope)} className="flex flex-col gap-1.5">
               {(
                 [
                   ["this", "רק האירוע הזה"],
@@ -1860,18 +1856,12 @@ function EventEditor({
                   ["all", "כל האירועים בסדרה"],
                 ] as const
               ).map(([v, l]) => (
-                <label key={v} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="scope"
-                    checked={scope === v}
-                    onChange={() => setScope(v)}
-                    className="size-4"
-                  />
+                <label key={v} className="flex min-h-10 items-center gap-2">
+                  <RadioGroupItem value={v} />
                   {l}
                 </label>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
         )}
 

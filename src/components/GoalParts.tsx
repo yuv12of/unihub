@@ -10,6 +10,7 @@ import { Icon } from "@/components/Icon";
 import { ProgressRing, Spark } from "@/components/GoalViz";
 import { AREAS, BOARD, COLORS, MODES, STATUSES, TEMPLATES, colorVar, type GoalArea, type GoalColor, type GoalStatus, type Milestone, type ProgressMode, type Task } from "@/lib/goalMeta";
 import { useConfirm } from "@/components/ui/confirm";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const field = "w-full rounded-lg border border-rule-strong bg-surface px-3 py-2";
 
@@ -393,7 +394,7 @@ export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boo
         <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="תזכורת לימים שאין כוח" className={`${field} mt-1`} />
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={idea} onChange={(e) => setIdea(e.target.checked)} className="size-4" />
+        <Checkbox checked={idea} onCheckedChange={(on) => setIdea(on === true)} />
         רק רעיון בינתיים, עוד לא מתחילים
       </label>
       <Err error={error} />
@@ -524,7 +525,7 @@ function CheckList({ rows, today, onToggle, onDelete, onAdd, onNote, onAddSub, a
                 </span>
               ) : (
                 <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={r.done} onChange={() => toggle(r)} className="size-5 shrink-0 accent-[var(--ink)]" />
+                  <Checkbox checked={r.done} onCheckedChange={() => toggle(r)} className="shrink-0" />
                   <span className={r.done ? "text-ink-soft line-through" : ""}>{r.title}</span>
                 </label>
               )}
@@ -583,7 +584,7 @@ function CheckList({ rows, today, onToggle, onDelete, onAdd, onNote, onAddSub, a
                   <li key={x.id}>
                     <div className="flex min-h-11 items-center gap-1">
                       <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
-                        <input type="checkbox" checked={x.done} onChange={() => toggle(x)} className="size-5 shrink-0 accent-[var(--ink)]" />
+                        <Checkbox checked={x.done} onCheckedChange={() => toggle(x)} className="shrink-0" />
                         <span className={`text-[15px] ${x.done ? "text-ink-soft line-through" : ""}`}>{x.title}</span>
                       </label>
                       <button type="button" aria-label={`מחיקת תת־המשימה ${x.title}`} disabled={pending} onClick={() => run(() => onDelete(x.id))} className={iconBtn}>
@@ -741,7 +742,7 @@ export function MilestoneList({ goalId, milestones, steps, today, ordered = fals
                   </span>
                 ) : (
                   <label className={`flex min-h-11 flex-1 items-center gap-3 ${locked ? "opacity-60" : "cursor-pointer"}`}>
-                    <input type="checkbox" checked={done} disabled={locked} onChange={() => toggle("m", m.id, !done)} className="size-5 shrink-0 accent-[var(--ink)]" />
+                    <Checkbox checked={done} disabled={locked} onCheckedChange={() => toggle("m", m.id, !done)} className="shrink-0" />
                     <span className={`font-medium ${done ? "text-ink-soft line-through" : ""}`}>{m.title}</span>
                   </label>
                 )}
@@ -832,7 +833,7 @@ export function MilestoneList({ goalId, milestones, steps, today, ordered = fals
                     <li key={t.id}>
                       <div className="flex min-h-11 items-center gap-1">
                         <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
-                          <input type="checkbox" checked={!!t.done_at} disabled={locked && !t.done_at} onChange={() => toggle("s", t.id, !t.done_at)} className="size-5 shrink-0 accent-[var(--ink)]" />
+                          <Checkbox checked={!!t.done_at} disabled={locked && !t.done_at} onCheckedChange={() => toggle("s", t.id, !t.done_at)} className="shrink-0" />
                           <span className={`text-[15px] ${t.done_at ? "text-ink-soft line-through" : ""}`}>{t.title}</span>
                         </label>
                         <button type="button" aria-label={`מחיקת השלב ${t.title}`} disabled={pending} onClick={() => run(() => deleteTask(t.id))} className={iconBtn}>
@@ -1047,7 +1048,7 @@ export function NextSteps({ rows, today }: { rows: NextStepRow[]; today: string 
       <ul className="divide-y divide-rule">
         {rows.map((r) => (
           <li key={r.id} className="flex min-h-12 items-center gap-3 py-1">
-            <input type="checkbox" checked={done.has(r.id)} disabled={done.has(r.id)} onChange={() => tick(r)} aria-label={`סימון ״${r.title}״ כבוצע`} className="size-5 shrink-0 accent-[var(--ink)]" />
+            <Checkbox checked={done.has(r.id)} disabled={done.has(r.id)} onCheckedChange={() => tick(r)} aria-label={`סימון ״${r.title}״ כבוצע`} className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className={`block truncate ${done.has(r.id) ? "text-ink-soft line-through" : ""}`}>{r.title}</span>
               {r.goalId ? (

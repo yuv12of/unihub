@@ -3,6 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { saveCourseExams } from "@/app/act";
 import { Icon } from "@/components/Icon";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export interface ExamRow {
   moed: string;
@@ -26,8 +28,8 @@ export function ExamDates({ code, exams, editable, onSaved }: { code: string; ex
 
   const row = (moed: "א" | "ב", v: { date: string; time: string }, set: (v: { date: string; time: string }) => void) => (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <label className="flex w-full shrink-0 items-center gap-1.5 sm:w-24">
-        <input type="radio" name={`moed-${code}`} checked={chosen === moed} onChange={() => setChosen(moed)} disabled={!editable} className="size-4" />
+      <label className="flex min-h-10 w-full shrink-0 items-center gap-2 sm:w-24">
+        <RadioGroupItem value={moed} aria-label={`מועד ${moed}`} />
         מועד {moed}
       </label>
       <input type="date" value={v.date} onChange={(e) => set({ ...v, date: e.target.value })} disabled={!editable} className={`${field} flex-1`} dir="ltr" aria-label={`תאריך מועד ${moed}`} />
@@ -51,11 +53,13 @@ export function ExamDates({ code, exams, editable, onSaved }: { code: string; ex
         });
       }}
     >
-      {row("א", a, setA)}
-      {row("ב", b, setB)}
+      <RadioGroup value={chosen} onValueChange={(v) => setChosen(v as "א" | "ב")} disabled={!editable} name={`moed-${code}`} className="gap-3">
+        {row("א", a, setA)}
+        {row("ב", b, setB)}
+      </RadioGroup>
       <p className="text-xs text-ink-soft">העיגול מסמן לאיזה מועד את/ה ניגש/ת. החזרות בתוכנית מתוכננות רק לקראתו.</p>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={mocks} onChange={(e) => setMocks(e.target.checked)} disabled={!editable} className="size-4" />
+        <Checkbox checked={mocks} onCheckedChange={(on) => setMocks(on === true)} disabled={!editable} />
         בחינה לדוגמה (3 שעות) פעם בשבוע, בשלושת השבועות שלפני הבחינה
       </label>
       <div className="flex items-center gap-3">

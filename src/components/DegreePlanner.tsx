@@ -36,6 +36,7 @@ import { examLoad, type KnownExam } from "@/lib/examLoad";
 import { gradeSummary } from "@/lib/grades";
 import { registrationStates } from "@/lib/registration";
 import type { SheiltaSnapshot } from "@/lib/sheilta";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const LEVEL: Record<DegreeCourse["level"], string> = { regular: "רגיל", advanced: "מתקדם", seminar: "מס" };
 const BLOCK: Record<DegreeCourse["block"], string> = {
@@ -555,15 +556,15 @@ export function DegreePlanner({
               </select>
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={plan.settings.summers} onChange={(e) => settings({ summers: e.target.checked })} />
+              <Checkbox checked={plan.settings.summers} onCheckedChange={(on) => settings({ summers: on === true })} />
               <span>ללמוד גם בסמסטרי קיץ</span>
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={plan.settings.biblioDone} onChange={(e) => settings({ biblioDone: e.target.checked })} />
+              <Checkbox checked={plan.settings.biblioDone} onCheckedChange={(on) => settings({ biblioDone: on === true })} />
               <span>השלמתי הדרכה ביבליוגרפית</span>
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={plan.settings.englishExempt} onChange={(e) => settings({ englishExempt: e.target.checked })} />
+              <Checkbox checked={plan.settings.englishExempt} onCheckedChange={(on) => settings({ englishExempt: on === true })} />
               <span>יש לי פטור באנגלית</span>
             </label>
           </div>

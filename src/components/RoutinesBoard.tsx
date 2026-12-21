@@ -24,6 +24,7 @@ import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type BoardRoutine = RoutineWithMembers & {
   progress: { done: number; target: number };
@@ -453,7 +454,7 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
                   </div>
                   {f.minutes > 0 && (
                     <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={f.blocks_study} onChange={(e) => set("blocks_study", e.target.checked)} className="size-4" />
+                      <Checkbox checked={f.blocks_study} onCheckedChange={(on) => set("blocks_study", on === true)} />
                       לא לשבץ לימוד בזמן הזה
                     </label>
                   )}

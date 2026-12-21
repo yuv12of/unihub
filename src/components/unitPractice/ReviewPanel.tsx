@@ -6,6 +6,7 @@ import { assignmentUploadUrl, attachPracticeSolution, requestReview, resolveRevi
 import { ASSIGNMENT_FILE_MAX } from "@/lib/assignmentFiles";
 import { reviewLabel, reviewNoteName } from "@/lib/unitPractice/progress";
 import type { ReviewView } from "@/lib/unitPracticeData";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const TAGS: Record<string, string> = {
   gap: "פער בהוכחה",
@@ -154,7 +155,7 @@ export function ReviewPanel({
             <span>{TAGS[c.tag] ?? c.tag}</span>
             {c.tag !== "ok" && (
               <label className="ms-auto flex items-center gap-1">
-                <input type="checkbox" checked={c.resolved} onChange={(e) => tick(c.id, e.target.checked)} />
+                <Checkbox checked={c.resolved} onCheckedChange={(on) => tick(c.id, on === true)} />
                 טופל
               </label>
             )}

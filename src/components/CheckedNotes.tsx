@@ -7,6 +7,7 @@ import type { CheckedNote, CheckedState, NoteKind } from "@/lib/checked";
 import { comparePart, partTitle } from "@/lib/studyTools";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "משהו השתבש, נסו שוב");
 const KIND_LABEL: Record<NoteKind, string> = { mistake: "טעות", missing: "חסר", presentation: "הצגה", praise: "מחמאה" };
@@ -219,7 +220,7 @@ export function CheckedNotes({ code, n, label }: { code: string; n: string; labe
                       )}
                       {isMistake(x.kind) && (
                         <label className="ms-auto flex min-h-8 items-center gap-1.5 text-xs text-ink-soft">
-                          <input type="checkbox" className="size-4" checked={x.understood} onChange={(e) => void tick(x.id, e.target.checked)} />
+                          <Checkbox checked={x.understood} onCheckedChange={(on) => void tick(x.id, on === true)} />
                           הבנתי
                         </label>
                       )}

@@ -25,6 +25,17 @@ describe("form compatibility", () => {
     expect(data().has("rest")).toBe(false);
   });
 
+  it("checkboxes sharing a name post each checked value (calendar invites)", () => {
+    render(
+      <form>
+        <Checkbox name="invite" value="u1" defaultChecked aria-label="u1" />
+        <Checkbox name="invite" value="u2" aria-label="u2" />
+        <Checkbox name="invite" value="u3" defaultChecked aria-label="u3" />
+      </form>,
+    );
+    expect(data().getAll("invite")).toEqual(["u1", "u3"]);
+  });
+
   it("switch posts like a checkbox", async () => {
     render(
       <form>

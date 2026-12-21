@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { addHobbyItem, createHobby, deleteHobby, deleteHobbyItem, deleteHobbyLog, logHobby, updateHobby, updateHobbyItem } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { KINDS, PRESETS, STATUS, minutesText, type HobbyItem, type HobbyKind, type HobbyLog, type ItemStatus } from "@/lib/hobbyMeta";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const field = "w-full rounded-lg border border-rule bg-surface px-3 py-2";
 
@@ -122,7 +123,7 @@ export function HobbyNew({ onDone }: { onDone?: () => void }) {
       </label>
       {weekly > 0 && (
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="mt-0.5 size-4" />
+          <Checkbox checked={schedule} onCheckedChange={(on) => setSchedule(on === true)} className="mt-0.5" />
           <span>
             לשבץ בלוח השנה
             <span className="block text-xs text-ink-soft">כשגרה גמישה: {Math.max(1, Math.min(7, Math.round(weekly / 60)))} פעמים בשבוע, בזמן פנוי.</span>

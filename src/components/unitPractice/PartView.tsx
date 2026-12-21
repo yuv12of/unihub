@@ -5,6 +5,7 @@ import { Tex } from "@/components/Tex";
 import { gradePart, markAttempted, pickCheckpoint } from "@/app/act";
 import type { CheckpointView, PartView as Part } from "@/lib/unitPracticeData";
 import type { Grade } from "@/lib/unitPractice/progress";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const GRADES: { key: Grade; label: string }[] = [
   { key: "full", label: "מלא" },
@@ -152,13 +153,12 @@ export function PartView({ part, locked }: { part: Part; locked: boolean }) {
                   {open.checklist.map((c, k) => (
                     <li key={k}>
                       <label className="flex cursor-pointer items-start gap-2">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           className="mt-1.5"
                           checked={ticks.includes(k)}
-                          onChange={(e) => {
+                          onCheckedChange={(on) => {
                             setSaved(false);
-                            setTicks((t) => (e.target.checked ? [...t, k] : t.filter((x) => x !== k)));
+                            setTicks((t) => (on === true ? [...t, k] : t.filter((x) => x !== k)));
                           }}
                         />
                         <Tex src={c} inline />

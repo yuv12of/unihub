@@ -6,6 +6,7 @@ import { resolveStuck } from "@/app/act";
 import type { StuckPoint } from "@/lib/userdata";
 import type { AskContext } from "@/app/practiceActions";
 import { AskTutor } from "@/components/practice/AskTutor";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /**
  * What you got stuck on (focus sessions, book questions). Each open one can become a question for
@@ -39,16 +40,13 @@ export function StuckList({
         {list.slice(0, 10).map((x) => (
           <li key={x.id}>
             <div className="flex items-start gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={x.resolved}
-                onChange={() =>
-                  start(async () => {
+                onCheckedChange={() => start(async () => {
                     apply(x.id);
                     await resolveStuck(x.id, !x.resolved);
-                  })
-                }
-                className="mt-1 size-4 shrink-0"
+                  })}
+                className="mt-1 shrink-0"
                 aria-label="נפתר"
               />
               <span className={`min-w-0 flex-1 ${x.resolved ? "text-ink-soft line-through" : ""}`}><MathText text={x.topic} /></span>
