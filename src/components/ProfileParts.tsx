@@ -9,6 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { TAB_CHOICES } from "@/components/Nav";
 import { modulesOf, pathAllowed, tabsFor } from "@/lib/modules";
 import { Icon } from "@/components/Icon";
+import { Switch } from "@/components/ui/switch";
 
 const EMOJIS = ["🦊", "🐼", "🦉", "🐢", "🐙", "🦁", "🐧", "🐝", "🌵", "🌻", "🍀", "⚡", "🚀", "🎧", "📚", "🧠", "☕", "🎨", "⚽", "🎸", "🏀", "🐱", "🐶", "🦄"];
 
@@ -248,8 +249,8 @@ export function LookPicker({ initial, part = "look" }: { initial: LookPrefs; par
             ))}
           </div>
         </div>
-        <label className="flex items-center gap-2 self-end text-sm">
-          <input type="checkbox" checked={!!p.calm} onChange={(e) => update({ calm: e.target.checked })} className="size-5" />
+        <label className="flex min-h-10 items-center gap-2 self-end text-sm">
+          <Switch checked={!!p.calm} onCheckedChange={(v) => update({ calm: v })} />
           מצב רגוע (בלי אנימציות)
         </label>
       </div>

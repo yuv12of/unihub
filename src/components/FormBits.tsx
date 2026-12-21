@@ -3,6 +3,8 @@
 import { useContext, useEffect, useState } from "react";
 import { FormFailed } from "@/components/ActionForm";
 import { useFormStatus } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 /** Submit button that shows progress, then a short "saved" confirmation. */
 export function SaveButton({ children = "שמירה", done = "נשמר" }: { children?: string; done?: string }) {
@@ -21,12 +23,15 @@ export function SaveButton({ children = "שמירה", done = "נשמר" }: { chi
   }, [pending, wasPending]);
   return (
     <div className="flex items-center gap-3">
-      <button
-        disabled={pending}
-        className="rounded-lg bg-ink px-5 py-2.5 font-medium text-bg disabled:opacity-60"
-      >
-        {pending ? "שומר…" : children}
-      </button>
+      <Button disabled={pending}>
+        {pending ? (
+          <>
+            <Spinner /> שומר…
+          </>
+        ) : (
+          children
+        )}
+      </Button>
       <span role="status" className="text-sm text-ink-soft">
         {saved && !failed ? done : ""}
       </span>

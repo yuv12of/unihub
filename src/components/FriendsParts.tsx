@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { answerFollow, followUser, removeFollower, saveShare, searchPeople, unfollow, type ShareSettings } from "@/app/act";
 import { Avatar } from "@/components/Avatar";
+import { Switch } from "@/components/ui/switch";
 
 const btn = "rounded-full px-3 py-1.5 text-sm disabled:opacity-50";
 const primary = `${btn} bg-ink text-bg`;
@@ -126,13 +127,7 @@ export function ShareSettingsForm({ initial }: { initial: ShareSettings }) {
   };
   const box = (key: keyof ShareSettings, label: string, sub?: string, disabled = false) => (
     <label className={`flex items-start gap-2.5 ${disabled ? "opacity-40" : ""}`}>
-      <input
-        type="checkbox"
-        className="mt-1 size-4"
-        disabled={disabled}
-        checked={!!s[key] && !disabled}
-        onChange={(e) => update({ ...s, [key]: e.target.checked })}
-      />
+      <Switch className="mt-0.5" disabled={disabled} checked={!!s[key] && !disabled} onCheckedChange={(v) => update({ ...s, [key]: v })} />
       <span>
         {label}
         {sub && <span className="block text-xs text-ink-soft">{sub}</span>}

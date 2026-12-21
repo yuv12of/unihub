@@ -5,6 +5,7 @@ import { spotifyDo } from "@/app/spotifyActions";
 import { embedUrl, playlistUrl } from "@/lib/focusMusic";
 import { PlaylistPicker, SpotifyControls, useChosenPlaylist, useSpotify } from "@/components/SpotifyPlayer";
 import { Icon } from "@/components/Icon";
+import { Switch } from "@/components/ui/switch";
 
 const read = (k: string) => {
   try {
@@ -66,14 +67,14 @@ export function FocusMusic({ running, over, className = "mt-5 w-full max-w-sm" }
           playlist={id}
           onPlaylist={setId}
           extra={
-            <label className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
+            <label className="flex min-h-10 items-center gap-2">
+              <Switch
+                size="sm"
                 checked={auto}
-                onChange={(e) => {
-                  setAuto(e.target.checked);
+                onCheckedChange={(v) => {
+                  setAuto(v);
                   try {
-                    localStorage.setItem("musicAuto", e.target.checked ? "1" : "0");
+                    localStorage.setItem("musicAuto", v ? "1" : "0");
                   } catch {}
                 }}
               />
