@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { editMeeting, restoreMeeting } from "@/app/act";
 import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { MEETING_RANGE_DAYS, meetingChangeError, originalLabel, type MeetingOriginal } from "@/lib/eventEdit";
 
 const addDays = (iso: string, n: number) => {
@@ -39,15 +41,6 @@ export function MeetingEditor({ target, onClose, onDone }: { target: MeetingEdit
   const [cancelled, setCancelled] = useState(target.cancelled);
   const [pending, run] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, []);
 
   const from = target.original?.date ?? target.date;
   // Moving the start keeps the length, as long as the hours were in order to begin with.
@@ -69,12 +62,9 @@ export function MeetingEditor({ target, onClose, onDone }: { target: MeetingEdit
 
   const field = "rounded-lg border border-rule-strong bg-surface px-2 py-1.5";
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 sm:items-center sm:p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={target.title}>
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="meeting-editor-title"
-        className={`panel max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none p-5 text-start sm:rounded-b-[inherit] ${pending ? "opacity-70" : ""}`}
+        className={`text-start ${pending ? "opacity-70" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           const change = { date, start, end, location: location.trim() || null, cancelled };
@@ -86,15 +76,7 @@ export function MeetingEditor({ target, onClose, onDone }: { target: MeetingEdit
           );
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="meeting-editor-title" className="section-title">
-            {target.title}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-ink-soft hover:bg-bg hover:text-ink">
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft">
           האוניברסיטה שינתה את המפגש? השינוי כאן חל רק על המפגש הזה, והתוכנית, התזכורות ולוח השנה מתעדכנים לפיו.
         </p>
         {target.original && (
@@ -153,22 +135,22 @@ export function MeetingEditor({ target, onClose, onDone }: { target: MeetingEdit
           </p>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={pending || !date || !start || !end} className="btn-primary rounded-lg px-4">
+          <Button type="submit" disabled={pending || !date || !start || !end}>
             שמירה
-          </button>
-          <button type="button" onClick={onClose} className="btn-ghost rounded-lg px-3">
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
             ביטול
-          </button>
+          </Button>
           <span className="flex-1" />
           {target.original && (
-            <button type="button" disabled={pending} onClick={() => go(() => restoreMeeting(target.eventId), "המפגש חזר למועד שבלוח האוניברסיטה")} className="btn rounded-lg px-3">
+            <Button type="button" variant="outline" disabled={pending} onClick={() => go(() => restoreMeeting(target.eventId), "המפגש חזר למועד שבלוח האוניברסיטה")}>
               <Icon name="undo" className="size-4" />
               חזרה ללוח האוניברסיטה
-            </button>
+            </Button>
           )}
         </div>
       </form>
-    </div>
+    </ResponsiveDialog>
   );
 }
 

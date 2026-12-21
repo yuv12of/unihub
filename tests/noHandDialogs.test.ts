@@ -17,11 +17,8 @@ const using = (re: RegExp) => [...new Set(files(src).filter((f) => re.test(readF
 // Ratchet: these lists only shrink. New pop-ups use ResponsiveDialog; new confirms use useConfirm.
 const ALLOWED: string[] = [
   "FocusDesktop.tsx",
-  "MeetingEditor.tsx",
-  "QuickLog.tsx",
   "RoutinesBoard.tsx",
   "SemesterCalendar.tsx",
-  "SessionEditor.tsx",
   "SessionToggle.tsx",
   "SpotifyPlayer.tsx",
   "VideoStrip.tsx",
