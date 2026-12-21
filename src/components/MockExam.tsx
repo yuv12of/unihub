@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { finishMock, startMock } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { duration } from "@/lib/time";
-import { useConfirm } from "@/components/ui/confirm";
+import { dismissConfirm, useConfirm } from "@/components/ui/confirm";
 
 interface Saved {
   attemptId: string | null;
@@ -117,6 +117,7 @@ export function MockExam({
     }
     if (left <= 0) {
       beep();
+      dismissConfirm(); // a "finish now?" box left open must not finish the exam a second time
       stop();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

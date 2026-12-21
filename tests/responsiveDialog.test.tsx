@@ -106,4 +106,42 @@ describe("ResponsiveDialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
+
+  it("keeps the same pop-up when the window crosses the breakpoint while open (typing survives)", async () => {
+    // a phone rotated to landscape crosses 640px; the editor must not be rebuilt
+    let desktop = false;
+    const listeners = new Set<() => void>();
+    window.matchMedia = ((q: string) => ({
+      get matches() {
+        return desktop;
+      },
+      media: q,
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    })) as unknown as typeof window.matchMedia;
+    render(
+      <ResponsiveDialog open onOpenChange={() => {}} title="אירוע חדש">
+        <input aria-label="כותרת" defaultValue="" />
+      </ResponsiveDialog>,
+    );
+    const field = screen.getByRole("textbox", { name: "כותרת" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "מפגש הנחיה" } });
+    await act(async () => {
+      desktop = true;
+      listeners.forEach((l) => l());
+    });
+    expect(screen.getByRole("dialog").hasAttribute("data-vaul-drawer")).toBe(true);
+    expect((screen.getByRole("textbox", { name: "כותרת" }) as HTMLInputElement).value).toBe("מפגש הנחיה");
+  });
+
+  it("full-screen views take focus themselves, not their first button (space must not click it)", async () => {
+    width(true);
+    render(
+      <ResponsiveDialog full open onOpenChange={() => {}} title="זמן ריכוז">
+        <button type="button">טיימר</button>
+      </ResponsiveDialog>,
+    );
+    const d = await screen.findByRole("dialog");
+    await waitFor(() => expect(document.activeElement).toBe(d));
+  });
 });

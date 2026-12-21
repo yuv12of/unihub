@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ConfirmHost, useConfirm } from "@/components/ui/confirm";
+import { ConfirmHost, dismissConfirm, useConfirm } from "@/components/ui/confirm";
 
 afterEach(() => {
   cleanup();
@@ -53,5 +53,12 @@ describe("useConfirm", () => {
     const { opener } = await ask();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "ביטול" })));
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("dismissConfirm answers an open question with no (e.g. the exam clock ran out)", async () => {
+    const { result } = await ask();
+    await act(async () => dismissConfirm());
+    expect(result()).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMinWidth } from "@/components/focusShared";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,7 +31,13 @@ export function ResponsiveDialog({
   className?: string;
   children: ReactNode;
 }) {
-  const desktop = useMinWidth(DESKTOP);
+  const wide = useMinWidth(DESKTOP);
+  // Decide dialog vs drawer when it opens and keep it while open: rotating a phone to landscape
+  // crosses the breakpoint, and switching would rebuild the form and lose what was typed.
+  const [locked, setLocked] = useState<boolean | null>(open ? wide : null);
+  if (open && locked === null) setLocked(wide);
+  if (!open && locked !== null) setLocked(null);
+  const desktop = open && locked !== null ? locked : wide;
 
   if (desktop || full)
     return (
@@ -39,6 +45,16 @@ export function ResponsiveDialog({
         <DialogContent
           aria-modal="true"
           showCloseButton={!full}
+          // Full-screen views have their own keyboard shortcuts (space pauses or scrolls the book),
+          // so focus the view itself rather than its first button.
+          onOpenAutoFocus={
+            full
+              ? (e) => {
+                  e.preventDefault();
+                  (e.currentTarget as HTMLElement | null)?.focus();
+                }
+              : undefined
+          }
           className={cn(
             "max-h-[92dvh] overflow-y-auto sm:max-w-md",
             full &&

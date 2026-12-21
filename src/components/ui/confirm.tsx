@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +43,11 @@ function settle(ok: boolean) {
   r?.resolve(ok);
 }
 
+/** Answer an open question with "no" from outside, e.g. when the exam clock runs out under it. */
+export function dismissConfirm() {
+  if (current) settle(false);
+}
+
 /** The app's "are you sure?": `if (await confirm({ title })) …`. Replaces window.confirm. */
 export function useConfirm() {
   return useCallback(
@@ -64,9 +69,9 @@ export function ConfirmHost() {
   );
   // Keep the last question on screen while the box closes, so Radix closes it the normal way
   // (and gives focus back) instead of the content vanishing mid-close.
-  const last = useRef<Request | null>(null);
-  if (req) last.current = req;
-  const shown = req ?? last.current;
+  const [last, setLast] = useState<Request | null>(null);
+  if (req && req !== last) setLast(req);
+  const shown = req ?? last;
   return (
     <AlertDialog open={!!req} onOpenChange={(o) => !o && settle(false)}>
       {shown && (
