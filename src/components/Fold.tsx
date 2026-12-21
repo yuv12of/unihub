@@ -121,7 +121,7 @@ export function Tabs({
             }`}
           >
             {t.label}
-            {t.badge ? <span className="ms-1.5 rounded-full bg-accent px-1.5 text-[11px] font-semibold text-on-accent">{t.badge}</span> : null}
+            {t.badge ? <span className="ms-1.5 rounded-full bg-primary px-1.5 text-[11px] font-semibold text-on-accent">{t.badge}</span> : null}
           </button>
         ))}
       </div>

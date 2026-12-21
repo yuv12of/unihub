@@ -55,7 +55,7 @@ async function Units({ searchParams }: Pick<PageProps<"/study/units">, "searchPa
                 >
                   <div className="flex items-center gap-2 text-xs text-ink-soft">
                     <span>יחידה {u.unit}</span>
-                    {u.next && <span className="rounded-full bg-accent px-2 py-0.5 text-on-accent">הבא בתור</span>}
+                    {u.next && <span className="rounded-full bg-primary px-2 py-0.5 text-on-accent">הבא בתור</span>}
                     <span className="ms-auto">{STATE[u.state]}</span>
                   </div>
                   <p className="mt-1 font-medium">{u.title}</p>

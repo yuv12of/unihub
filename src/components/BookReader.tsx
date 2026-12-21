@@ -182,7 +182,7 @@ export function BookReader({
               role="tab"
               aria-selected={side === k}
               onClick={() => setSide(k)}
-              className={`flex-1 rounded-full py-1.5 text-sm ${side === k ? "bg-accent text-on-accent" : "text-ink-soft"}`}
+              className={`flex-1 rounded-full py-1.5 text-sm ${side === k ? "bg-primary text-on-accent" : "text-ink-soft"}`}
             >
               {label}
             </button>
@@ -743,7 +743,7 @@ export function useReaderView(key = "reader:view") {
 
 /** Fit (width / whole page) and zoom buttons for the reader's bar. */
 export function FitControls({ fit, zoom, onChange }: { fit: Fit; zoom: number; onChange: (p: { fit?: Fit; zoom?: number }) => void }) {
-  const seg = (on: boolean) => `rounded-full px-3 py-1.5 text-sm ${on ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"}`;
+  const seg = (on: boolean) => `rounded-full px-3 py-1.5 text-sm ${on ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`;
   return (
     <div className="flex shrink-0 items-center gap-2">
       <div className="flex rounded-full border border-rule p-0.5" role="group" aria-label="התאמת העמוד">

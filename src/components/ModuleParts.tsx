@@ -44,7 +44,7 @@ export function ModuleSwitches({ initial }: { initial: Modules }) {
               aria-labelledby={`mod-${k}`}
               disabled={pending}
               onClick={() => flip(k)}
-              className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors ${m[k] ? "border-transparent bg-accent" : "border-rule-strong bg-bg"}`}
+              className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors ${m[k] ? "border-transparent bg-primary" : "border-rule-strong bg-bg"}`}
             >
               <span className={`absolute top-1/2 size-5 -translate-y-1/2 rounded-full transition-[inset-inline-start] ${m[k] ? "start-6 bg-on-accent" : "start-1 bg-rule-strong"}`} />
             </button>

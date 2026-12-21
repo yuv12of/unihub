@@ -616,7 +616,7 @@ function ChapterTrack({ topics, weeks, today, watched, total, color }: { topics:
                 <h3 className="text-lg font-semibold">
                   <MathText text={t.topic} />
                 </h3>
-                {w && <span className={`text-xs ${now ? "rounded-full bg-accent px-2 py-0.5 text-on-accent" : "text-ink-soft"}`}>{now ? "השבוע" : `שבוע ${w.ref}`}</span>}
+                {w && <span className={`text-xs ${now ? "rounded-full bg-primary px-2 py-0.5 text-on-accent" : "text-ink-soft"}`}>{now ? "השבוע" : `שבוע ${w.ref}`}</span>}
                 {t.chapter?.done && <span className="text-xs text-ink-soft">נקרא</span>}
                 {t.chapter && (
                   <Link href={t.chapter.href} className="ms-auto inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">

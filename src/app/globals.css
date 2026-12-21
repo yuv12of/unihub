@@ -102,6 +102,8 @@
   --color-highlight: var(--highlight);
   --color-highlight-ink: var(--highlight-ink);
   --color-accent: var(--accent-bg);
+  --color-primary: var(--accent-bg);
+  --color-primary-foreground: var(--on-accent);
   --color-on-accent: var(--on-accent);
   --color-ok: var(--ok);
   --color-bad: var(--bad);
