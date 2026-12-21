@@ -59,12 +59,20 @@ The owner picked 1, and chose to keep the current identity over shadcn's default
 A `ResponsiveDialog` wrapper: Dialog at ≥ sm, Drawer below. Move the hand-built `role="dialog"` overlays onto it: SessionEditor, MeetingEditor, QuickLog, RoutinesBoard editor, SemesterCalendar EventEditor, SessionToggle/FocusTimer, FocusDesktop, SpotifyPlayer, VideoStrip modal. FocusDesktop and the VideoStrip player are full-screen Dialog/Sheet, not a drawer. BookReader and AssignmentReader are full pages (`/books/[id]`, `/courses/[code]/assignment/[n]`) and stay pages; only overlays inside them move. BookReader's key handler skips when `[role=dialog][aria-modal]` exists: check Radix sets those attributes (it does for modal Dialog) and that drawers do too. Confirm-before-delete flows use AlertDialog.
 
 ### Phase 2: form controls
-Select (the 26 `<select>`s), Checkbox and Switch (the 35 checkboxes; settings on/off rows become Switch, list ticks stay Checkbox), Input, Textarea, Label, RadioGroup where radios exist, Slider for text size / volume. Keep `SaveButton`/`ActionForm` behaviour; restyle them with Button. Textareas keep `dir=rtl` + `unicode-bidi: plaintext`.
+Select (the 26 `<select>`s), Checkbox and Switch (the 35 checkboxes; settings on/off rows become Switch, list ticks stay Checkbox), Input, Textarea, Label, RadioGroup where radios exist, Slider for text size / volume. Keep `SaveButton`/`ActionForm` behaviour; restyle them with Button. Textareas keep `dir=rtl` + `unicode-bidi: plaintext`. Also: Field (label + help + error, consistent in Settings forms), Combobox (searchable course picker in quick add and SessionEditor; "jump to chapter" in the reader), Input Group (quick-add line with icon and send button), Spinner (pending state in SaveButton and other submit buttons), Button Group (timer and Spotify controls).
 
 ### Phase 3: structure
 - `Tabs` in Fold.tsx re-implemented on shadcn Tabs (underlined variant, the single tab style UI-V2 asks for), keeping the `#hash` + localStorage behaviour and old anchors, with a fade at the scrolling edge.
 - `Fold` on Collapsible, keeping remembered open state. The 13 `<details>` become Collapsible/Accordion.
 - `.seg` segmented controls become ToggleGroup. `.chip` filters become Toggle/ToggleGroup.
+- Sidebar replaces the desktop/iPad nav (Nav.tsx), collapsing to the icon rail on iPad portrait; same destinations as today (UI-V2's restructure is separate, but this is its base).
+- Sheet for the phone "more" menu, the reader's chapter list and mail reading.
+- Item for list rows (colour mark, name, one fact, arrow): course, routine, hobby, goal lists.
+- Empty for empty states: one line and one clear action.
+- Scroll Area for tab rows and long lists (scroll-edge fade); Carousel replaces Fold.tsx `Gallery` swipe rows; Breadcrumb on course → chapter → reader.
+- Context Menu on calendar items (done / skip / move / edit), also on long-press.
+- Alert for deadline and extension warnings, so they stop using the highlighter.
+- Avatar (+ stacked group) for Avatar.tsx and the "studying now" strip.
 - Tooltip for icon-only buttons; Popover for small pickers; DropdownMenu for row "more" menus; Skeleton in loading.tsx; Badge for tags (no highlighter by default).
 
 ### Phase 4: toasts
@@ -75,11 +83,20 @@ Sonner `<Toaster>` in the app layout (RTL position, themed by the token bridge, 
 - **Date picker**: shadcn Calendar + Popover (react-day-picker) with Hebrew locale and week starting Sunday, replacing native date inputs in EventEditor, SessionEditor, study log add-past-hours, goals.
 - **Charts**: shadcn Chart (Recharts) replacing hand-drawn PaceChart/GoalChart/hours charts where it reads better; course colours per series; the Heatmap stays custom.
 
+- **Progress** for weekly goal, chapter reading progress, assignment hours done vs needed.
+- **Data Table** (sort/filter) for the study log, degree grades and past-exam bank.
+- **Hover Card**: course chip → next deadline; friend name → their week.
+- **Kbd + keyboard layer**: N new event, L log study, F focus, ⌘K menu; hints shown in the command menu and next to actions; off while typing in a field.
+- **Calendar range mode** for marking several rough days or a vacation at once.
+- **Week-in-review sheet** (new feature, owner approved 21.12): Saturday evening, a drawer/sheet with hours per course this week (chart, course colours), sessions that slipped, and next week's deadlines; opened from a Today card from Sat 18:00 and from the weekly-planning routine. Read-only; uses existing data (session_status, plan, deadlines).
+- **iPad split study view** (new feature, owner approved 21.12): Resizable layout putting the book reader beside notes / the practice-marks list, and the meetup room beside its slides; handle position remembered per device; phone keeps the single column.
+
 ## Left to the builder
 - Exact component list per phase and the order inside a phase.
 - shadcn "style" choice, as long as the anti-goals hold.
 - Whether a full-screen modal is Dialog or Sheet.
 - How many PRs per phase (each must be shippable).
+- The exact Item/Empty copy per page, and which lists get Data Table vs plain rows.
 - Which charts are worth moving to Recharts and which stay custom (bundle size counts on the phone).
 - Removing old `.btn/.chip/.seg` CSS once nothing uses it.
 
