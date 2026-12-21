@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FOCUS_EVENT, useMinWidth, type FocusRequest } from "@/components/focusShared";
 import { createPortal } from "react-dom";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { FocusMusic } from "@/components/FocusMusic";
 import { FocusTasks } from "@/components/FocusTasks";
 import { Chevron, Icon, type IconName } from "@/components/Icon";
@@ -124,7 +125,8 @@ export function FocusDesktop({
   const tool = "btn-ghost rounded-lg px-3 text-sm";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg" role="dialog" aria-modal aria-label="זמן ריכוז">
+    // Escape and outside taps don't end a running timer: leaving goes through its own buttons.
+    <ResponsiveDialog full open onOpenChange={() => {}} title="זמן ריכוז" className="flex flex-col gap-0 overflow-hidden bg-bg">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-rule bg-surface px-6 xl:px-8">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-soft">{c.withName ? `לומדים ביחד עם ${c.withName}` : "זמן ריכוז"}</p>
@@ -294,7 +296,7 @@ export function FocusDesktop({
       </div>
 
       {pip.win && createPortal(<MiniTimer c={c} />, pip.win.document.body)}
-    </div>
+    </ResponsiveDialog>
   );
 }
 

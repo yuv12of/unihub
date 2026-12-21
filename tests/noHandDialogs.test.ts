@@ -15,12 +15,8 @@ function files(dir: string): string[] {
 const using = (re: RegExp) => [...new Set(files(src).filter((f) => re.test(readFileSync(f, "utf8"))).map((f) => basename(f)))].sort();
 
 // Ratchet: these lists only shrink. New pop-ups use ResponsiveDialog; new confirms use useConfirm.
-const ALLOWED: string[] = [
-  "FocusDesktop.tsx",
-  "SessionToggle.tsx",
-  "VideoStrip.tsx",
-];
-const ALLOWED_CONFIRM: string[] = ["CourseManager.tsx", "GoalParts.tsx", "MockExam.tsx", "PastExamBank.tsx"];
+const ALLOWED: string[] = [];
+const ALLOWED_CONFIRM: string[] = [];
 
 describe("pop-ups use the shared components", () => {
   it("no hand-built dialogs outside the allowed list", () => {
@@ -28,6 +24,7 @@ describe("pop-ups use the shared components", () => {
   });
 
   it("no window.confirm outside the allowed list", () => {
-    expect(using(/\bconfirm\(/)).toEqual([...ALLOWED_CONFIRM].sort());
+    // window.confirm takes a string; useConfirm takes an options object
+    expect(using(/\bconfirm\(\s*["'`]/)).toEqual([...ALLOWED_CONFIRM].sort());
   });
 });

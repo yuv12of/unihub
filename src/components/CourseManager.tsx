@@ -4,6 +4,7 @@ import { Chevron } from "@/components/Icon";
 import { useState, useTransition } from "react";
 import { addCourse, removeCourse, updateCourseLook } from "@/app/act";
 import { PALETTE } from "@/lib/semester";
+import { useConfirm } from "@/components/ui/confirm";
 
 export function AddCourse({ semester }: { semester: string }) {
   const [pending, start] = useTransition();
@@ -47,6 +48,7 @@ export function AddCourse({ semester }: { semester: string }) {
 
 /** Short name, colour and removal, tucked away at the bottom of a course card. */
 export function CourseLook({ code, short, color }: { code: string; short: string; color: string }) {
+  const confirm = useConfirm();
   const [pending, start] = useTransition();
   const [name, setName] = useState(short);
   return (
@@ -82,7 +84,7 @@ export function CourseLook({ code, short, color }: { code: string; short: string
         <button
           type="button"
           disabled={pending}
-          onClick={() => confirmRemove() && start(() => removeCourse(code))}
+          onClick={async () => (await confirm({ title: "להסיר את הקורס?", body: "ההתקדמות במטלות נשמרת אם תוסיפו אותו שוב.", confirm: "הסרה", destructive: true })) && start(() => removeCourse(code))}
           className="btn-ghost ms-auto"
         >
           הסרת הקורס
@@ -92,10 +94,3 @@ export function CourseLook({ code, short, color }: { code: string; short: string
   );
 }
 
-function confirmRemove() {
-  try {
-    return window.confirm("להסיר את הקורס? ההתקדמות במטלות נשמרת אם תוסיפו אותו שוב.");
-  } catch {
-    return true;
-  }
-}

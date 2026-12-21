@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { finishMock, startMock } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { duration } from "@/lib/time";
+import { useConfirm } from "@/components/ui/confirm";
 
 interface Saved {
   attemptId: string | null;
@@ -55,6 +56,7 @@ export function MockExam({
   minutes: number;
   questions: number;
 }) {
+  const confirm = useConfirm();
   const key = `mock:${examId}`;
   const [phase, setPhase] = useState<"ready" | "running" | "grading" | "done">("ready");
   const [count, setCount] = useState(String(questions || 5));
@@ -251,8 +253,8 @@ export function MockExam({
         </div>
         <button
           type="button"
-          onClick={() => {
-            if (confirm("לסיים את הבחינה ולעבור לבדיקה?")) stop();
+          onClick={async () => {
+            if (await confirm({ title: "לסיים את הבחינה ולעבור לבדיקה?", confirm: "סיום", cancel: "להמשיך לכתוב" })) stop();
           }}
           className="rounded-lg border border-rule px-5 py-2.5"
         >

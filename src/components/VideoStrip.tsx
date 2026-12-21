@@ -1,9 +1,10 @@
 "use client";
 import { durationShort } from "@/lib/time";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { setWatched } from "@/app/act";
 import { Icon } from "@/components/Icon";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Video } from "@/lib/videos";
 
 const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
@@ -69,18 +70,10 @@ export function VideoStrip({ videos }: { videos: Video[] }) {
 }
 
 function Player({ v, onClose, onWatched }: { v: Video; onClose: () => void; onWatched: (v: Video) => void }) {
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-3 sm:p-8" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={v.title} className="w-full max-w-4xl overflow-hidden rounded-xl bg-surface">
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent aria-modal="true" aria-describedby={undefined} showCloseButton={false} className="max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogTitle className="sr-only">{v.title}</DialogTitle>
         <div className="aspect-video bg-black">
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0`}
@@ -110,7 +103,7 @@ function Player({ v, onClose, onWatched }: { v: Video; onClose: () => void; onWa
             <Icon name="close" className="size-4" />
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
