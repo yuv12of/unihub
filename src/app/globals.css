@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
+@import "tw-animate-css";
 
 /*
   Unihub visual system.
@@ -574,6 +575,15 @@ body {
     color: var(--on-accent);
     font-weight: 500;
   }
+  /* Dialogs, drawers, popovers: the panel look of the active style, always on a solid surface. */
+  .overlay-surface {
+    background: var(--surface);
+    color: var(--ink);
+    border: var(--panel-border);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--panel-shadow);
+  }
+
   /* the hero / "now" surface */
   .accent-surface {
     background: var(--accent-bg);
@@ -722,3 +732,10 @@ main:has(.page-wide) { max-width: none; }
 .tex-math { direction: ltr; unicode-bidi: isolate; }
 .tex-display { direction: ltr; overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
 .tex-block .katex { font-size: 1.08em; }
+
+/* Glass style: overlays are frosted like its panels. */
+:root[data-style="glass"] .overlay-surface {
+  background: var(--panel-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
