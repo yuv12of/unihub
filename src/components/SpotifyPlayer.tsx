@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { spotifyDo, spotifyNow, spotifyPlaylists, type SpotifyCommand } from "@/app/spotifyActions";
 import { FOCUS_PLAYLISTS } from "@/lib/focusMusic";
 import type { SpotifyState } from "@/lib/spotify";
 import { Icon } from "@/components/Icon";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 
 const read = (k: string) => {
   try {
@@ -299,25 +299,9 @@ export function MusicBar() {
         </div>
         {err && !open && <p className="px-4 pb-1 text-center text-xs text-red-700">{err}</p>}
       </div>
-      {open &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setOpen(false)} role="presentation">
-            <div
-              role="dialog"
-              aria-modal
-              aria-label="נגן Spotify"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-t-3xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
-            >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-rule sm:hidden" aria-hidden />
-              <SpotifyControls sp={sp} err={err} send={send} start={start} playlist={playlist} onPlaylist={setPlaylist} />
-              <button type="button" onClick={() => setOpen(false)} className="mt-3 w-full text-center text-sm text-ink-soft hover:text-ink">
-                סגירה
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="נגן Spotify">
+        <SpotifyControls sp={sp} err={err} send={send} start={start} playlist={playlist} onPlaylist={setPlaylist} />
+      </ResponsiveDialog>
     </>
   );
 }

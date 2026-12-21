@@ -21,6 +21,7 @@ import {
 import { MeetingEditor } from "@/components/MeetingEditor";
 import type { MeetingOriginal } from "@/lib/eventEdit";
 import { Icon } from "@/components/Icon";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
 import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
@@ -1563,15 +1564,8 @@ function EventEditor({
   const [until, setUntil] = useState(repeatUntil);
   const [scope, setScope] = useState<"this" | "following" | "all">("this");
   const titleRef = useRef<HTMLInputElement>(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
   useEffect(() => {
     if (!item) titleRef.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
   }, [item]);
 
   const weekdayOf = (iso: string) =>
@@ -1620,15 +1614,9 @@ function EventEditor({
   const field = "rounded-lg border border-rule bg-surface px-2 py-1.5";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 p-0 sm:items-center sm:p-4"
-      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={item ? "עריכת אירוע" : "אירוע חדש"}>
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="event-editor-title"
-        className={`panel max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none p-5 sm:rounded-b-[inherit] ${pending ? "opacity-70" : ""}`}
+        className={pending ? "opacity-70" : ""}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -1675,19 +1663,6 @@ function EventEditor({
             );
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="event-editor-title" className="section-title">
-            {item ? "עריכת אירוע" : "אירוע חדש"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="סגירה"
-            className="rounded-lg p-1.5 text-ink-soft hover:bg-bg hover:text-ink"
-          >
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
 
         <input
           ref={titleRef}
@@ -1940,7 +1915,7 @@ function EventEditor({
           </button>
         </div>
       </form>
-    </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -1954,15 +1929,6 @@ function RoutineEditor({ item, onClose, onDone }: { item: CalItem; onClose: () =
   const [startT, setStartT] = useState(item.start ?? "09:00");
   const [endT, setEndT] = useState(item.end ? clock(item.end) : "09:30");
   const [scope, setScope] = useState<"once" | "all">("once");
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, []);
 
   const toEnd = (t: string) => (t === "00:00" ? 24 * 60 : toMin(t));
   const minutes = toEnd(endT) - toMin(startT);
@@ -2001,26 +1967,15 @@ function RoutineEditor({ item, onClose, onDone }: { item: CalItem; onClose: () =
 
   const field = "rounded-lg border border-rule bg-surface px-2 py-1.5";
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 sm:items-center sm:p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={item.label}>
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="routine-editor-title"
-        className={`panel max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none p-5 sm:rounded-b-[inherit] ${pending ? "opacity-70" : ""}`}
+        className={pending ? "opacity-70" : ""}
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="routine-editor-title" className="section-title">
-            {item.label}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-ink-soft hover:bg-bg hover:text-ink">
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft">
           {r.flexible ? "שגרה גמישה: משובצת בזמן פנוי לפי היעד השבועי." : "שגרה קבועה."}
           {r.moved ? " המופע הזה כבר שונה." : ""}
         </p>
@@ -2101,7 +2056,7 @@ function RoutineEditor({ item, onClose, onDone }: { item: CalItem; onClose: () =
           </button>
         </div>
       </form>
-    </div>
+    </ResponsiveDialog>
   );
 }
 
