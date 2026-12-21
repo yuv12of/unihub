@@ -5,6 +5,13 @@ import { MathText } from "@/components/MathText";
 import { QuickLog } from "@/components/QuickLog";
 import { SessionEditor } from "@/components/SessionEditor";
 import { useConfirm } from "@/components/ui/confirm";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Slider } from "@/components/ui/slider";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -129,6 +136,40 @@ export function Gallery() {
         <span role="status" className="text-sm text-ink-soft">
           {result}
         </span>
+      </Row>
+      <Row title="בחירות">
+        <Label className="flex min-h-10 items-center gap-2">
+          <Checkbox defaultChecked /> מסומן
+        </Label>
+        <Label className="flex min-h-10 items-center gap-2">
+          <Checkbox /> לא מסומן
+        </Label>
+        <Label className="flex min-h-10 items-center gap-2">
+          <Checkbox disabled /> לא זמין
+        </Label>
+        <Label className="flex min-h-10 items-center gap-2">
+          <Switch defaultChecked /> מצב מנוחה
+        </Label>
+        <Label className="flex min-h-10 items-center gap-2">
+          <Switch /> זמני שבת
+        </Label>
+        <NativeSelect defaultValue="haifa" aria-label="עיר">
+          <NativeSelectOption value="jerusalem">ירושלים</NativeSelectOption>
+          <NativeSelectOption value="haifa">חיפה</NativeSelectOption>
+          <NativeSelectOption value="tlv">תל אביב</NativeSelectOption>
+        </NativeSelect>
+        <RadioGroup defaultValue="once" className="flex gap-4">
+          <Label className="flex min-h-10 items-center gap-2">
+            <RadioGroupItem value="once" /> רק הפעם
+          </Label>
+          <Label className="flex min-h-10 items-center gap-2">
+            <RadioGroupItem value="all" /> כל השגרה
+          </Label>
+        </RadioGroup>
+        <Slider defaultValue={[40]} max={100} aria-label="עוצמה" className="w-48" />
+        <Button disabled>
+          <Spinner /> שומר…
+        </Button>
       </Row>
       <Row title="חלונות מהאפליקציה">
         <Button variant="outline" onClick={() => setSession(true)}>

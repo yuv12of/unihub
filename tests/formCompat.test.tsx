@@ -1,0 +1,97 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+
+afterEach(cleanup);
+
+// Server-page settings forms post FormData; the new controls must post exactly what native inputs did.
+const data = () => new FormData(document.querySelector("form")!);
+
+describe("form compatibility", () => {
+  it('checkbox posts "on" when checked and nothing when not', () => {
+    render(
+      <form>
+        <Checkbox name="show" defaultChecked aria-label="show" />
+        <Checkbox name="rest" aria-label="rest" />
+      </form>,
+    );
+    expect(data().get("show")).toBe("on");
+    expect(data().has("rest")).toBe(false);
+  });
+
+  it("switch posts like a checkbox", async () => {
+    render(
+      <form>
+        <Switch name="times" defaultChecked aria-label="times" />
+        <Switch name="calm" aria-label="calm" />
+      </form>,
+    );
+    expect(data().get("times")).toBe("on");
+    expect(data().has("calm")).toBe(false);
+    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "calm" })));
+    expect(data().get("calm")).toBe("on");
+  });
+
+  it("native select posts its value and is a real select", () => {
+    render(
+      <form>
+        <NativeSelect name="city" defaultValue="haifa" aria-label="עיר">
+          <NativeSelectOption value="jerusalem">ירושלים</NativeSelectOption>
+          <NativeSelectOption value="haifa">חיפה</NativeSelectOption>
+        </NativeSelect>
+      </form>,
+    );
+    expect(data().get("city")).toBe("haifa");
+    expect(document.querySelector("form select")).not.toBeNull();
+  });
+
+  it("radio group posts the chosen value", () => {
+    render(
+      <form>
+        <RadioGroup name="kind" defaultValue="b">
+          <RadioGroupItem value="a" aria-label="a" />
+          <RadioGroupItem value="b" aria-label="b" />
+        </RadioGroup>
+      </form>,
+    );
+    expect(data().get("kind")).toBe("b");
+  });
+
+  it("slider posts its number", () => {
+    render(
+      <form>
+        <Slider name="vol" defaultValue={[40]} aria-label="עוצמה" />
+      </form>,
+    );
+    expect(data().get("vol")).toBe("40");
+  });
+
+  it("controlled checkbox toggles once per click", async () => {
+    const spy = vi.fn();
+    function Calm() {
+      const [on, setOn] = useState(false);
+      return (
+        <Checkbox
+          aria-label="מצב רגוע"
+          checked={on}
+          onCheckedChange={(v) => {
+            spy(v);
+            setOn(v === true);
+          }}
+        />
+      );
+    }
+    render(<Calm />);
+    const box = screen.getByRole("checkbox", { name: "מצב רגוע" });
+    await act(async () => fireEvent.click(box));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(true);
+    expect(box.getAttribute("aria-checked")).toBe("true");
+  });
+});
