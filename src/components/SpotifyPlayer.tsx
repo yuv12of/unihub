@@ -6,6 +6,8 @@ import { FOCUS_PLAYLISTS } from "@/lib/focusMusic";
 import type { SpotifyState } from "@/lib/spotify";
 import { Icon } from "@/components/Icon";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Slider } from "@/components/ui/slider";
 
 const read = (k: string) => {
   try {
@@ -163,34 +165,33 @@ export function SpotifyControls({
       {sp?.device?.volume != null && (
         <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
           <Icon name="volume" className="size-4" />
-          <input
-            type="range"
+          <Slider
             min={0}
             max={100}
-            defaultValue={sp.device.volume}
+            defaultValue={[sp.device.volume]}
             key={sp.device.id}
-            onPointerUp={(e) => send({ cmd: "volume", value: Number((e.target as HTMLInputElement).value) })}
-            onKeyUp={(e) => send({ cmd: "volume", value: Number((e.target as HTMLInputElement).value) })}
-            className="flex-1 accent-[var(--ink)]"
+            onValueCommit={([v]) => send({ cmd: "volume", value: v })}
+            className="flex-1"
             aria-label="עוצמה"
+            data-vaul-no-drag
           />
         </label>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
         {(sp?.devices?.length ?? 0) > 0 && (
-          <select
+          <NativeSelect
             value={sp?.device?.id ?? ""}
             onChange={(e) => e.target.value && send({ cmd: "transfer", device: e.target.value })}
             className="rounded-md border border-rule bg-surface px-2 py-1"
             aria-label="מכשיר"
           >
-            {!sp?.device && <option value="">בחירת מכשיר…</option>}
+            {!sp?.device && <NativeSelectOption value="">בחירת מכשיר…</NativeSelectOption>}
             {sp?.devices?.map((d) => (
-              <option key={d.id} value={d.id}>
+              <NativeSelectOption key={d.id} value={d.id}>
                 {d.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         )}
         {sp?.shuffle != null && (
           <button type="button" onClick={() => send({ cmd: "shuffle", value: !sp.shuffle })} className={sp.shuffle ? "text-ink" : ""} aria-pressed={sp.shuffle}>

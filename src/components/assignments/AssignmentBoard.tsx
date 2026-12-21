@@ -26,6 +26,7 @@ import type { PacePoint } from "@/lib/pace";
 import type { Progress, Status } from "@/lib/progress";
 import type { ReadingItem } from "@/lib/readings";
 import type { SubmitCheck } from "@/lib/submitState";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export interface CardData {
   n: string;
@@ -536,13 +537,13 @@ function FilesEditor({ card, options, onClose }: { card: CardData; options: { n:
             </span>
             <label className="flex items-center gap-1.5">
               <span className="text-ink-soft">שייך ל־</span>
-              <select defaultValue={card.n} onChange={(e) => run(() => setAssignmentFileN(f.id, e.target.value))} className="rounded-lg border border-rule-strong bg-surface px-2 py-1.5">
+              <NativeSelect defaultValue={card.n} onChange={(e) => run(() => setAssignmentFileN(f.id, e.target.value))} className="rounded-lg border border-rule-strong bg-surface px-2 py-1.5">
                 {[...options, { n: BOOKLET, label: "חוברת המטלות (כולן)" }].map((o) => (
-                  <option key={o.n} value={o.n}>
+                  <NativeSelectOption key={o.n} value={o.n}>
                     {o.label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <button type="button" className="btn-ghost text-bad" onClick={() => run(() => deleteAssignmentFile(f.id))}>
               מחיקה

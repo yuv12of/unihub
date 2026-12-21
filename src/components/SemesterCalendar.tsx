@@ -28,6 +28,7 @@ import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
 import { vacationImpact, type Vacation } from "@/lib/vacation";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export type CalKind =
   "due" | "exam" | "study" | "event" | "tutorial" | "academic" | "routine";
@@ -1738,21 +1739,21 @@ function EventEditor({
             </p>
           ) : (
             <div className="flex flex-col items-start gap-2">
-              <select
+              <NativeSelect
                 value={freq}
                 onChange={(e) => setFreq(e.target.value as typeof freq)}
                 aria-label="חזרה"
                 className={field}
               >
-                <option value="none">לא חוזר</option>
-                <option value="daily">כל יום</option>
-                <option value="weekdays">בימים א׳–ה׳</option>
-                <option value="weekly">כל שבוע</option>
-                <option value="biweekly">כל שבועיים</option>
-                <option value="monthly">
+                <NativeSelectOption value="none">לא חוזר</NativeSelectOption>
+                <NativeSelectOption value="daily">כל יום</NativeSelectOption>
+                <NativeSelectOption value="weekdays">בימים א׳–ה׳</NativeSelectOption>
+                <NativeSelectOption value="weekly">כל שבוע</NativeSelectOption>
+                <NativeSelectOption value="biweekly">כל שבועיים</NativeSelectOption>
+                <NativeSelectOption value="monthly">
                   כל חודש (ב־{date ? Number(date.slice(8)) : "…"} בחודש)
-                </option>
-              </select>
+                </NativeSelectOption>
+              </NativeSelect>
               {(freq === "weekly" || freq === "biweekly") && (
                 <div
                   className="flex gap-1"

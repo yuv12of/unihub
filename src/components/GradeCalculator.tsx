@@ -4,6 +4,7 @@ import { Chevron } from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { CSSProperties } from "react";
+import { Slider } from "@/components/ui/slider";
 
 interface Row {
   n: string;
@@ -97,7 +98,7 @@ export function GradeCalculator({ rows, max, color, hint, className = "border-t 
 
         <label className="flex items-center gap-3">
           <span className="flex-1">ציון בבחינה</span>
-          <input type="range" min={0} max={100} value={exam} onChange={(e) => setExam(Number(e.target.value))} className="w-32" style={{ accentColor: color }} />
+          <Slider min={0} max={100} value={[exam]} onValueChange={([n]) => setExam(n)} aria-label="ציון בבחינה" className="w-32 [&_[data-slot=slider-range]]:bg-[var(--cb)] [&_[data-slot=slider-thumb]]:border-[var(--cb)]" style={{ "--cb": color } as CSSProperties} />
           <span className="w-8 text-end tabular-nums">{exam}</span>
         </label>
 

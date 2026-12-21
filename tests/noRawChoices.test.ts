@@ -50,6 +50,11 @@ describe("choice controls use the shared components", () => {
   it("no raw radios", () => {
     expect(visibleInputs("radio")).toEqual([]);
   });
-  it.todo("no raw selects");
-  it.todo("no raw ranges");
+  it("no raw selects", () => {
+    // BookReader's chapter select becomes the searchable chapter jump (next task)
+    expect(using(/<select\b/)).toEqual(["BookReader.tsx"]);
+  });
+  it("no raw ranges", () => {
+    expect(visibleInputs("range")).toEqual([]);
+  });
 });

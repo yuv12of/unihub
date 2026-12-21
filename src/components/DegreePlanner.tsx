@@ -37,6 +37,7 @@ import { gradeSummary } from "@/lib/grades";
 import { registrationStates } from "@/lib/registration";
 import type { SheiltaSnapshot } from "@/lib/sheilta";
 import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 
 const LEVEL: Record<DegreeCourse["level"], string> = { regular: "רגיל", advanced: "מתקדם", seminar: "מס" };
 const BLOCK: Record<DegreeCourse["block"], string> = {
@@ -234,14 +235,14 @@ export function DegreePlanner({
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2">
                   <span className="text-ink-soft">סמסטר</span>
-                  <select className="btn rounded-lg px-2" value={i.sem ?? ""} onChange={(e) => moveTo(i.code, e.target.value || null)}>
-                    <option value="">לא משובץ</option>
+                  <NativeSelect className="rounded-lg px-2" value={i.sem ?? ""} onChange={(e) => moveTo(i.code, e.target.value || null)}>
+                    <NativeSelectOption value="">לא משובץ</NativeSelectOption>
                     {choices.map((s) => (
-                      <option key={s} value={s}>
+                      <NativeSelectOption key={s} value={s}>
                         {semLabel(s)} · {seasonOf(s)}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <button type="button" className="btn-ghost rounded-lg px-2" onClick={() => remove(i.code)}>
                   הסרה מהתכנית
@@ -458,21 +459,21 @@ export function DegreePlanner({
               {editable && (
                 <label className="mt-3 block text-sm">
                   <span className="text-ink-soft">הוספת קורס מהתכנית</span>
-                  <select className="btn mt-1 w-full rounded-lg px-2" value="" onChange={(e) => e.target.value && add(e.target.value, null)}>
-                    <option value="">בחירה…</option>
+                  <NativeSelect className="mt-1 w-full rounded-lg px-2" value="" onChange={(e) => e.target.value && add(e.target.value, null)}>
+                    <NativeSelectOption value="">בחירה…</NativeSelectOption>
                     {(["math", "cs-core", "cs-elective", "seminar", "workshop"] as const).map((b) => {
                       const list = addable.filter((c) => c.block === b);
                       return list.length ? (
-                        <optgroup key={b} label={BLOCK[b]}>
+                        <NativeSelectOptGroup key={b} label={BLOCK[b]}>
                           {list.map((c) => (
-                            <option key={c.code} value={c.code}>
+                            <NativeSelectOption key={c.code} value={c.code}>
                               {c.code} {c.name} ({c.credits})
-                            </option>
+                            </NativeSelectOption>
                           ))}
-                        </optgroup>
+                        </NativeSelectOptGroup>
                       ) : null;
                     })}
-                  </select>
+                  </NativeSelect>
                 </label>
               )}
             </section>
@@ -536,24 +537,24 @@ export function DegreePlanner({
             </label>
             <label className="flex items-center gap-2">
               <span className="flex-1">לסיים עד</span>
-              <select className="btn rounded-lg px-2" value={plan.settings.target ?? ""} onChange={(e) => settings({ target: e.target.value || null })}>
-                <option value="">בלי יעד</option>
+              <NativeSelect className="rounded-lg px-2" value={plan.settings.target ?? ""} onChange={(e) => settings({ target: e.target.value || null })}>
+                <NativeSelectOption value="">בלי יעד</NativeSelectOption>
                 {choices.map((s) => (
-                  <option key={s} value={s}>
+                  <NativeSelectOption key={s} value={s}>
                     {semLabel(s)}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="flex items-center gap-2">
               <span className="flex-1">קורסי תוכן באנגלית שנדרשים</span>
-              <select className="btn rounded-lg px-2" value={plan.settings.englishContent} onChange={(e) => settings({ englishContent: Number(e.target.value) })}>
+              <NativeSelect className="rounded-lg px-2" value={plan.settings.englishContent} onChange={(e) => settings({ englishContent: Number(e.target.value) })}>
                 {[0, 1, 2].map((n) => (
-                  <option key={n} value={n}>
+                  <NativeSelectOption key={n} value={n}>
                     {n}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="flex items-center gap-2">
               <Checkbox checked={plan.settings.summers} onCheckedChange={(on) => settings({ summers: on === true })} />

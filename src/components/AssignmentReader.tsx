@@ -11,6 +11,7 @@ import { AssignmentTools } from "@/components/AssignmentTools";
 import { FitControls, Pages, useReaderKeys, useReaderView } from "@/components/BookReader";
 import { FOCUS_EVENT, useMinWidth } from "@/components/focusShared";
 import { Icon } from "@/components/Icon";
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 
 type Doc = "sheet" | "book";
 type BookPlace = { bookId: string; idx: number; page?: number };
@@ -218,34 +219,34 @@ export function AssignmentReader({
               {assignment.dueLabel ? ` · הגשה ${assignment.dueLabel}${due ? `, ${due}` : ""}` : ""}
             </p>
             {doc === "book" && open && list && shown ? (
-              <select
+              <NativeSelect
                 value={`${open.bookId}:${open.idx}`}
                 onChange={(e) => {
                   const [bookId, idx] = e.target.value.split(":");
                   void load({ bookId, idx: Number(idx) });
                 }}
-                className="w-full truncate bg-transparent font-medium focus:outline-none"
+                className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none"
                 aria-label="פרק בספר"
               >
                 {list.books.map((b) => (
-                  <optgroup key={b.id} label={b.title}>
+                  <NativeSelectOptGroup key={b.id} label={b.title}>
                     {b.chapters.map((c) => (
-                      <option key={c.idx} value={`${b.id}:${c.idx}`}>
+                      <NativeSelectOption key={c.idx} value={`${b.id}:${c.idx}`}>
                         {c.done ? "✓ " : ""}
                         {c.title}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </optgroup>
+                  </NativeSelectOptGroup>
                 ))}
-              </select>
+              </NativeSelect>
             ) : others.length > 1 ? (
-              <select value={assignment.n} onChange={(e) => router.push(`/courses/${course.code}/assignment/${e.target.value}`)} className="w-full truncate bg-transparent font-medium focus:outline-none" aria-label="מטלה">
+              <NativeSelect value={assignment.n} onChange={(e) => router.push(`/courses/${course.code}/assignment/${e.target.value}`)} className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none" aria-label="מטלה">
                 {others.map((o) => (
-                  <option key={o.n} value={o.n}>
+                  <NativeSelectOption key={o.n} value={o.n}>
                     {o.label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             ) : (
               <h1 className="truncate font-medium">{assignment.label}</h1>
             )}

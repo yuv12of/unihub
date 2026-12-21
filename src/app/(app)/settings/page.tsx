@@ -20,6 +20,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { semester, themeOf } from "@/lib/semester";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 /** "08:45" + 405 min → "15:30" (a window never runs past midnight). */
@@ -145,13 +146,13 @@ async function Settings() {
                     </div>
                     <label className="flex items-center gap-3">
                       אורך מפגש לימוד
-                      <select name="session_minutes" defaultValue={prefs.session_minutes} className={field}>
+                      <NativeSelect name="session_minutes" defaultValue={prefs.session_minutes} className={field}>
                         {SESSION.map((m) => (
-                          <option key={m} value={m}>
+                          <NativeSelectOption key={m} value={m}>
                             {m} דקות
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="flex items-start gap-3">
                       <Switch name="fill_routine" defaultChecked={prefs.fill_routine} className="mt-0.5" />
@@ -296,13 +297,13 @@ async function Settings() {
                       </label>
                       <label className="flex items-center gap-3">
                         עיר לזמני השבת
-                        <select name="city" defaultValue={jp.city} className={field}>
+                        <NativeSelect name="city" defaultValue={jp.city} className={field}>
                           {CITIES.map((c) => (
-                            <option key={c.key} value={c.key}>
+                            <NativeSelectOption key={c.key} value={c.key}>
                               {c.label}
-                            </option>
+                            </NativeSelectOption>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </label>
                       <SaveButton />
                     </ActionForm>

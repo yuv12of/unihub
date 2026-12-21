@@ -6,6 +6,7 @@ import type { FocusBook } from "@/app/bookActions";
 import type { FocusAssignment } from "@/app/assignmentFileActions";
 import { FitControls, Pages, useReaderKeys, useReaderView } from "@/components/BookReader";
 import { Icon, type IconName } from "@/components/Icon";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 /** A file to read inside the focus timer: a book chapter or an assignment sheet. */
 export interface ReaderDoc {
@@ -158,14 +159,14 @@ export function FocusReader({
       <div ref={bar} className="sticky top-0 z-[5] flex items-center gap-3 border-b border-rule bg-bg/95 px-4 py-2 backdrop-blur lg:px-6">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs text-ink-soft">{doc.heading}</p>
-          <select value={doc.current} onChange={(e) => doc.onPick(e.target.value)} className="w-full truncate bg-transparent font-medium focus:outline-none" aria-label={doc.pickLabel}>
+          <NativeSelect value={doc.current} onChange={(e) => doc.onPick(e.target.value)} className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none" aria-label={doc.pickLabel}>
             {doc.options.map((o) => (
-              <option key={o.value} value={o.value}>
+              <NativeSelectOption key={o.value} value={o.value}>
                 {o.done ? "✓ " : ""}
                 {o.label}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {pages > 0 && (
           <span className="shrink-0 text-sm tabular-nums text-ink-soft" aria-live="polite">

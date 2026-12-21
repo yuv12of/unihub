@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Frac } from "@/lib/drills/fraction";
 import { applyOp, checkStep, genReduceDrill, opLabel, rrefProblem, type Matrix, type RowOp } from "@/lib/drills/linalg";
 import { MatrixView, MiniKeys, Verdict, field } from "@/components/practice/DrillBits";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 type OpKind = RowOp["t"];
 
@@ -206,13 +207,13 @@ export function RrefDrill({ seed, onFinish }: { seed: number; onFinish: (firstTr
 
 function RowPick({ value, onChange, rows, label }: { value: number; onChange: (v: number) => void; rows: number; label: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} className="min-h-11 rounded-lg border border-rule bg-surface px-3 font-mono">
+    <NativeSelect value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} className="min-h-11 rounded-lg border border-rule bg-surface px-3 font-mono">
       {Array.from({ length: rows }, (_, k) => (
-        <option key={k} value={k}>
+        <NativeSelectOption key={k} value={k}>
           R{k + 1}
-        </option>
+        </NativeSelectOption>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 

@@ -11,6 +11,8 @@ import { ProgressRing, Spark } from "@/components/GoalViz";
 import { AREAS, BOARD, COLORS, MODES, STATUSES, TEMPLATES, colorVar, type GoalArea, type GoalColor, type GoalStatus, type Milestone, type ProgressMode, type Task } from "@/lib/goalMeta";
 import { useConfirm } from "@/components/ui/confirm";
 import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Slider } from "@/components/ui/slider";
 
 const field = "w-full rounded-lg border border-rule-strong bg-surface px-3 py-2";
 
@@ -333,13 +335,13 @@ export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boo
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="text-ink-soft">תחום</span>
-          <select value={area} onChange={(e) => setArea(e.target.value as GoalArea)} className={`${field} mt-1`}>
+          <NativeSelect value={area} onChange={(e) => setArea(e.target.value as GoalArea)} className={`${field} mt-1`}>
             {Object.entries(AREAS).map(([k, v]) => (
-              <option key={k} value={k}>
+              <NativeSelectOption key={k} value={k}>
                 {v}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="block text-sm">
           <span className="text-ink-soft">תאריך יעד (לא חובה)</span>
@@ -929,7 +931,7 @@ export function GoalLogForm({ goalId, mode, current, unit }: { goalId: string; m
           <input type="number" step="any" inputMode="decimal" required value={v} onChange={(e) => setV(e.target.value)} className={`${field} mt-1 w-36`} />
         ) : (
           <span className="mt-1 flex items-center gap-3">
-            <input type="range" min={0} max={100} step={5} value={v} onChange={(e) => setV(e.target.value)} className="w-48" />
+            <Slider min={0} max={100} step={5} value={[Number(v)]} onValueChange={([n]) => setV(String(n))} aria-label="התקדמות" className="w-48" />
             <b>{v}%</b>
           </span>
         )}
@@ -1121,7 +1123,7 @@ export function GoalTime({ goalId, title, week, weekly, total, scheduled }: { go
             <span>כמה זמן בשבוע למטרה?</span>
             <b className="text-ink">{w ? duration(w) : "בלי זמן קבוע"}</b>
           </span>
-          <input type="range" min={0} max={600} step={15} value={w} onChange={(e) => setW(Number(e.target.value))} className="mt-2 w-full" />
+          <Slider min={0} max={600} step={15} value={[w]} onValueChange={([n]) => setW(n)} aria-label="זמן בשבוע" className="mt-2 w-full" />
         </label>
         <p className="mt-1 text-xs text-ink-soft">{scheduled && weekly > 0 ? "משובץ בלוח כשגרה גמישה. סימון השגרה רושם את הזמן כאן." : "עם זמן שבועי, המטרה משתבצת בלוח כשגרה גמישה בזמן פנוי."}</p>
         {w !== weekly && (

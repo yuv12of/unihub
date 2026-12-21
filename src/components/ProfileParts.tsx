@@ -10,6 +10,7 @@ import { TAB_CHOICES } from "@/components/Nav";
 import { modulesOf, pathAllowed, tabsFor } from "@/lib/modules";
 import { Icon } from "@/components/Icon";
 import { Switch } from "@/components/ui/switch";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const EMOJIS = ["🦊", "🐼", "🦉", "🐢", "🐙", "🦁", "🐧", "🐝", "🌵", "🌻", "🍀", "⚡", "🚀", "🎧", "📚", "🧠", "☕", "🎨", "⚽", "🎸", "🏀", "🐱", "🐶", "🦄"];
 
@@ -376,7 +377,7 @@ export function WeeklyGoal({ initial }: { initial: ProfileInput }) {
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex flex-wrap items-center gap-3">
         יעד לימוד שבועי
-        <select
+        <NativeSelect
           value={goal}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -393,13 +394,13 @@ export function WeeklyGoal({ initial }: { initial: ProfileInput }) {
           }}
           className="rounded-lg border border-rule-strong bg-surface px-3 py-2"
         >
-          <option value={0}>בלי יעד</option>
+          <NativeSelectOption value={0}>בלי יעד</NativeSelectOption>
           {[5, 8, 10, 12, 15, 20, 25, 30].map((h) => (
-            <option key={h} value={h * 60}>
+            <NativeSelectOption key={h} value={h * 60}>
               {h} שעות
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <span className="text-sm text-ink-soft" aria-live="polite">
         {pending ? "שומר…" : msg}

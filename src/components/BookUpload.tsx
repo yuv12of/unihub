@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 /**
  * Add a course book: the PDF goes straight to private storage (signed link, with progress), then
@@ -69,13 +70,13 @@ export function BookUpload({ courses, defaultCourse }: { courses: { code: string
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           <span className="mb-1 block text-ink-soft">קורס</span>
-          <select value={course} onChange={(e) => setCourse(e.target.value)} className="w-full rounded-lg border border-rule bg-bg px-3 py-2">
+          <NativeSelect value={course} onChange={(e) => setCourse(e.target.value)} className="w-full rounded-lg border border-rule bg-bg px-3 py-2">
             {courses.map((c) => (
-              <option key={c.code} value={c.code}>
+              <NativeSelectOption key={c.code} value={c.code}>
                 {c.short}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="text-sm">
           <span className="mb-1 block text-ink-soft">שם הספר</span>

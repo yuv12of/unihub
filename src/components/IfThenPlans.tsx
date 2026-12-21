@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteIfThen, saveIfThen, setIfThenActive } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { describeTrigger, focusMinutesOf, IF_THEN_TEMPLATES, type IfThenParams, type TriggerKind } from "@/lib/ifthen";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export interface IfThenRow {
   id: string;
@@ -138,13 +139,13 @@ export function IfThenPlans({ plans, routines, editable }: { plans: IfThenRow[];
               {kind === "routine_missed" && (
                 <label className="flex items-center gap-2">
                   לא סימנתי את
-                  <select value={params.routine_id ?? ""} onChange={(e) => setParams({ routine_id: e.target.value })} className={field}>
+                  <NativeSelect value={params.routine_id ?? ""} onChange={(e) => setParams({ routine_id: e.target.value })} className={field}>
                     {routines.map((r) => (
-                      <option key={r.id} value={r.id}>
+                      <NativeSelectOption key={r.id} value={r.id}>
                         {r.title}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                   עד סוף הזמן שלה
                 </label>
               )}

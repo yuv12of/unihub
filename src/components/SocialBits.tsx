@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { addEvent, findCommonSlots, markNotificationsRead, sendCheer } from "@/app/act";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const CHEERS: [string, string][] = [
   ["👏", "כל הכבוד"],
@@ -126,13 +127,13 @@ export function GroupFinder({ people }: { people: { id: string; name: string; sh
       </div>
       {sharing.length < people.length && <p className="mt-1 text-xs text-ink-soft">אפורים = לא משתפים לו״ז, אז אי אפשר לבדוק מתי הם פנויים.</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="rounded-lg border border-rule bg-surface px-2 py-1.5">
+        <NativeSelect value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="rounded-lg border border-rule bg-surface px-2 py-1.5">
           {[30, 60, 90, 120, 180, 240].map((m) => (
-            <option key={m} value={m}>
+            <NativeSelectOption key={m} value={m}>
               {m < 60 ? `${m} דק׳` : `${m / 60} ש׳`}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         <button
           type="button"
           disabled={!chosen.length || pending}

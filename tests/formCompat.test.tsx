@@ -83,6 +83,11 @@ describe("form compatibility", () => {
     expect(data().get("vol")).toBe("40");
   });
 
+  it("slider is announced by its label", () => {
+    render(<Slider defaultValue={[40]} aria-label="עוצמה" />);
+    expect(screen.getByRole("slider", { name: "עוצמה" }).getAttribute("aria-valuenow")).toBe("40");
+  });
+
   it("controlled checkbox toggles once per click", async () => {
     const spy = vi.fn();
     function Calm() {

@@ -9,7 +9,7 @@ function NativeSelect({
 }: Omit<React.ComponentProps<"select">, "size"> & { size?: "sm" | "default" }) {
   return (
     <div
-      className="group/native-select relative w-fit has-[select:disabled]:opacity-50"
+      className="group/native-select relative w-fit has-[select:disabled]:opacity-50 has-[>select.w-full]:w-full has-[>select.flex-1]:flex-1 has-[>select.shrink-0]:shrink-0 has-[>select.mt-1]:mt-1"
       data-slot="native-select-wrapper"
     >
       <select
