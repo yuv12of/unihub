@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConfirmHost, useConfirm } from "@/components/ui/confirm";
 
@@ -23,9 +23,11 @@ function Harness({ onResult }: { onResult: (ok: boolean) => void }) {
 async function ask() {
   let result: boolean | undefined;
   render(<Harness onResult={(r) => (result = r)} />);
-  fireEvent.click(screen.getByRole("button", { name: "מחיקת בחינה" }));
+  const opener = screen.getByRole("button", { name: "מחיקת בחינה" });
+  opener.focus();
+  fireEvent.click(opener);
   const box = await screen.findByRole("alertdialog", { name: "למחוק את הבחינה?" });
-  return { box, result: () => result };
+  return { box, opener, result: () => result };
 }
 
 describe("useConfirm", () => {
@@ -45,5 +47,11 @@ describe("useConfirm", () => {
     const { box, result } = await ask();
     await act(async () => fireEvent.keyDown(box, { key: "Escape" }));
     expect(result()).toBe(false);
+  });
+
+  it("returns focus to the button that asked", async () => {
+    const { opener } = await ask();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "ביטול" })));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });

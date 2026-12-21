@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,18 +62,23 @@ export function ConfirmHost() {
     () => current,
     () => null,
   );
+  // Keep the last question on screen while the box closes, so Radix closes it the normal way
+  // (and gives focus back) instead of the content vanishing mid-close.
+  const last = useRef<Request | null>(null);
+  if (req) last.current = req;
+  const shown = req ?? last.current;
   return (
     <AlertDialog open={!!req} onOpenChange={(o) => !o && settle(false)}>
-      {req && (
-        <AlertDialogContent size="sm" {...(req.body ? {} : { "aria-describedby": undefined })}>
+      {shown && (
+        <AlertDialogContent size="sm" {...(shown.body ? {} : { "aria-describedby": undefined })}>
           <AlertDialogHeader>
-            <AlertDialogTitle>{req.title}</AlertDialogTitle>
-            {req.body && <AlertDialogDescription>{req.body}</AlertDialogDescription>}
+            <AlertDialogTitle>{shown.title}</AlertDialogTitle>
+            {shown.body && <AlertDialogDescription>{shown.body}</AlertDialogDescription>}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => settle(false)}>{req.cancel ?? "ביטול"}</AlertDialogCancel>
-            <AlertDialogAction variant={req.destructive ? "destructive" : "default"} onClick={() => settle(true)}>
-              {req.confirm ?? "מחיקה"}
+            <AlertDialogCancel onClick={() => settle(false)}>{shown.cancel ?? "ביטול"}</AlertDialogCancel>
+            <AlertDialogAction variant={shown.destructive ? "destructive" : "default"} onClick={() => settle(true)}>
+              {shown.confirm ?? "מחיקה"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

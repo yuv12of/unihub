@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DirectionProvider } from "@/components/ui/direction";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
@@ -75,5 +76,34 @@ describe("ResponsiveDialog", () => {
     width(true);
     open();
     expect(screen.getByRole("dialog").closest("[dir]")?.getAttribute("dir")).toBe("rtl");
+  });
+
+  // App usage: the editor is mounted while open ({open && <Editor onClose=…/>}), unmounted on close.
+  function Opener() {
+    const [on, setOn] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOn(true)}>
+          עריכה
+        </button>
+        {on && (
+          <ResponsiveDialog open onOpenChange={(o) => !o && setOn(false)} title="עריכת מפגש">
+            <input aria-label="תאריך" />
+          </ResponsiveDialog>
+        )}
+      </>
+    );
+  }
+
+  it.each([true, false])("returns focus to the opener after Escape (desktop=%s)", async (desktop) => {
+    width(desktop);
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "עריכה" });
+    opener.focus();
+    await act(async () => fireEvent.click(opener));
+    const d = await screen.findByRole("dialog");
+    await act(async () => fireEvent.keyDown(d, { key: "Escape" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });
