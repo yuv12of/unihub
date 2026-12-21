@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { addHobbyItem, createHobby, deleteHobby, deleteHobbyItem, deleteHobbyLog, logHobby, updateHobby, updateHobbyItem } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { KINDS, PRESETS, STATUS, minutesText, type HobbyItem, type HobbyKind, type HobbyLog, type ItemStatus } from "@/lib/hobbyMeta";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Slider } from "@/components/ui/slider";
 
 const field = "w-full rounded-lg border border-rule bg-surface px-3 py-2";
 
@@ -105,24 +108,24 @@ export function HobbyNew({ onDone }: { onDone?: () => void }) {
       </div>
       <label className="block text-sm">
         <span className="text-ink-soft">סוג</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as HobbyKind)} className={`${field} mt-1`}>
+        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as HobbyKind)} className={`${field} mt-1`}>
           {Object.entries(KINDS).map(([k, v]) => (
-            <option key={k} value={k}>
+            <NativeSelectOption key={k} value={k}>
               {v.emoji} {v.label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="block text-sm">
         <span className="flex justify-between text-ink-soft">
           <span>כמה זמן בשבוע?</span>
           <b className="text-ink">{weekly ? minutesText(weekly) : "בלי יעד"}</b>
         </span>
-        <input type="range" min={0} max={600} step={15} value={weekly} onChange={(e) => setWeekly(Number(e.target.value))} className="mt-2 w-full" />
+        <Slider min={0} max={600} step={15} value={[weekly]} onValueChange={([n]) => setWeekly(n)} aria-label="זמן בשבוע" className="mt-2 w-full" />
       </label>
       {weekly > 0 && (
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="mt-0.5 size-4" />
+          <Checkbox checked={schedule} onCheckedChange={(on) => setSchedule(on === true)} className="mt-0.5" />
           <span>
             לשבץ בלוח השנה
             <span className="block text-xs text-ink-soft">כשגרה גמישה: {Math.max(1, Math.min(7, Math.round(weekly / 60)))} פעמים בשבוע, בזמן פנוי.</span>
@@ -209,16 +212,16 @@ export function QuickLog({ hobbyId, items = [], compact = false }: { hobbyId: st
           {items.length > 0 && (
             <label className="sm:col-span-2">
               <span className="text-ink-soft">על מה עבדת?</span>
-              <select name="item" className={`${field} mt-1`}>
-                <option value="">כללי</option>
+              <NativeSelect name="item" className={`${field} mt-1`}>
+                <NativeSelectOption value="">כללי</NativeSelectOption>
                 {items
                   .filter((i) => i.status !== "done")
                   .map((i) => (
-                    <option key={i.id} value={i.id}>
+                    <NativeSelectOption key={i.id} value={i.id}>
                       {i.title}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           <label className="sm:col-span-2">
@@ -337,20 +340,12 @@ export function HobbyBoard({ hobbyId, items, kind }: { hobbyId: string; items: H
                     </div>
                     {st === "doing" && (
                       <label className="mt-2 flex items-center gap-2 text-xs text-ink-soft">
-                        <input
-                          type="range"
+                        <Slider
                           min={0}
                           max={100}
                           step={10}
-                          defaultValue={it.progress}
-                          onPointerUp={(e) => {
-                            const v = Number((e.target as HTMLInputElement).value);
-                            run(() => updateHobbyItem(it.id, { progress: v }));
-                          }}
-                          onKeyUp={(e) => {
-                            const v = Number((e.target as HTMLInputElement).value);
-                            run(() => updateHobbyItem(it.id, { progress: v }));
-                          }}
+                          defaultValue={[it.progress]}
+                          onValueCommit={([v]) => run(() => updateHobbyItem(it.id, { progress: v }))}
                           className="flex-1"
                           aria-label={`התקדמות ב${it.title}`}
                         />
@@ -433,7 +428,7 @@ export function HobbySettings({ id, weekly, why, archived }: { id: string; weekl
           <span>זמן בשבוע</span>
           <b className="text-ink">{w ? minutesText(w) : "בלי יעד"}</b>
         </span>
-        <input type="range" min={0} max={600} step={15} value={w} onChange={(e) => setW(Number(e.target.value))} className="mt-2 w-full" />
+        <Slider min={0} max={600} step={15} value={[w]} onValueChange={([n]) => setW(n)} aria-label="זמן בשבוע" className="mt-2 w-full" />
         <span className="text-xs text-ink-soft">משנה גם את השגרה בלוח השנה.</span>
       </label>
       <label className="block">

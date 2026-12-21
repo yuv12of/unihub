@@ -19,6 +19,7 @@ import {
 } from "@/app/act";
 import type { BookQuestion, ChapterConclusion, SearchHit } from "@/lib/books";
 import { FOCUS_EVENT, useMinWidth } from "@/components/focusShared";
+import { ChapterJump } from "@/components/ChapterJump";
 
 interface ChapterLite {
   id: string;
@@ -130,19 +131,7 @@ export function BookReader({
               />
               {book.courseName} · {book.title}
             </p>
-            <select
-              value={chapter.idx}
-              onChange={(e) => go(Number(e.target.value))}
-              className="w-full truncate bg-transparent font-medium focus:outline-none"
-              aria-label="פרק"
-            >
-              {chapters.map((c) => (
-                <option key={c.id} value={c.idx}>
-                  {c.done ? "✓ " : ""}
-                  {c.title}
-                </option>
-              ))}
-            </select>
+            <ChapterJump chapters={chapters} current={chapter.idx} onPick={go} />
           </div>
           <span
             className="shrink-0 text-sm tabular-nums text-ink-soft"

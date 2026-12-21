@@ -11,6 +11,8 @@ import type { ReadingItem } from "@/lib/readings";
 import { useOptimistic, useState, useTransition } from "react";
 import { saveProgress, saveReview } from "@/app/act";
 import type { Progress, Status } from "@/lib/progress";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { CSSProperties } from "react";
 
 export interface ChecklistItem {
   n: string;
@@ -74,13 +76,12 @@ export function AssignmentChecklist({
           <li key={it.n} className="py-2">
           <div className="flex min-h-11 items-center gap-3">
             <label className="flex flex-1 items-center gap-3 min-w-0 cursor-pointer">
-              <input
-                type="checkbox"
-                className="size-5 shrink-0"
-                style={{ accentColor: color }}
+              <Checkbox
+                className="shrink-0 data-[state=checked]:border-[var(--cb)] data-[state=checked]:bg-[var(--cb)]"
+                style={{ "--cb": color } as CSSProperties}
                 checked={done}
                 disabled={!editable}
-                onChange={(e) => save(it.n, e.target.checked ? "submitted" : "todo", null)}
+                onCheckedChange={(on) => save(it.n, on === true ? "submitted" : "todo", null)}
                 aria-label={`${it.label} הוגש`}
               />
               <span className={`truncate ${skipped ? "line-through text-ink-soft" : ""}`}>

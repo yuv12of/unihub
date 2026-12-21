@@ -18,6 +18,9 @@ import { Chevron } from "@/components/Icon";
 import { OpalSync } from "@/components/OpalSync";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { semester, themeOf } from "@/lib/semester";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 /** "08:45" + 405 min → "15:30" (a window never runs past midnight). */
@@ -126,7 +129,7 @@ async function Settings() {
                         return (
                           <div key={d} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                             <label className="flex min-h-11 w-24 items-center gap-2 font-medium">
-                              <input type="checkbox" name={`on-${d}`} defaultChecked={slot.minutes > 0} className="size-5" />
+                              <Checkbox name={`on-${d}`} defaultChecked={slot.minutes > 0} />
                               {name}
                             </label>
                             <label className="flex items-center gap-2 text-sm text-ink-soft">
@@ -143,16 +146,16 @@ async function Settings() {
                     </div>
                     <label className="flex items-center gap-3">
                       אורך מפגש לימוד
-                      <select name="session_minutes" defaultValue={prefs.session_minutes} className={field}>
+                      <NativeSelect name="session_minutes" defaultValue={prefs.session_minutes} className={field}>
                         {SESSION.map((m) => (
-                          <option key={m} value={m}>
+                          <NativeSelectOption key={m} value={m}>
                             {m} דקות
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="flex items-start gap-3">
-                      <input type="checkbox" name="fill_routine" defaultChecked={prefs.fill_routine} className="mt-1 size-4" />
+                      <Switch name="fill_routine" defaultChecked={prefs.fill_routine} className="mt-0.5" />
                       <span>
                         למלא זמן פנוי בלימוד שוטף
                         <span className="block text-sm text-ink-soft">בימים בלי הכנה למטלה או לבחינה, התוכנית מסבבת בין הקורסים.</span>
@@ -273,18 +276,18 @@ async function Settings() {
                     <p className="mt-1 text-sm text-ink-soft">חגים וראשי חודשים, ולמי שרוצה גם זמני כניסת ויציאת שבת, לפי Hebcal.</p>
                     <ActionForm action={saveJewish} className="mt-4 space-y-4">
                       <label className="flex items-start gap-3">
-                        <input type="checkbox" name="show" defaultChecked={jp.show} className="mt-1 size-4" />
+                        <Switch name="show" defaultChecked={jp.show} className="mt-0.5" />
                         <span>להציג חגים וראשי חודשים בלוח ובמסך היום</span>
                       </label>
                       <label className="flex items-start gap-3">
-                        <input type="checkbox" name="times" defaultChecked={jp.times} className="mt-1 size-4" />
+                        <Switch name="times" defaultChecked={jp.times} className="mt-0.5" />
                         <span>
                           להציג גם זמני שבת
                           <span className="block text-sm text-ink-soft">הדלקת נרות, הבדלה ופרשת השבוע.</span>
                         </span>
                       </label>
                       <label className="flex items-start gap-3">
-                        <input type="checkbox" name="rest" defaultChecked={jp.rest} className="mt-1 size-4" />
+                        <Switch name="rest" defaultChecked={jp.rest} className="mt-0.5" />
                         <span>
                           מצב שבת
                           <span className="block text-sm text-ink-soft">
@@ -294,13 +297,13 @@ async function Settings() {
                       </label>
                       <label className="flex items-center gap-3">
                         עיר לזמני השבת
-                        <select name="city" defaultValue={jp.city} className={field}>
+                        <NativeSelect name="city" defaultValue={jp.city} className={field}>
                           {CITIES.map((c) => (
-                            <option key={c.key} value={c.key}>
+                            <NativeSelectOption key={c.key} value={c.key}>
                               {c.label}
-                            </option>
+                            </NativeSelectOption>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </label>
                       <SaveButton />
                     </ActionForm>

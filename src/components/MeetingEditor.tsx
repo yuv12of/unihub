@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { MEETING_RANGE_DAYS, meetingChangeError, originalLabel, type MeetingOriginal } from "@/lib/eventEdit";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(iso + "T12:00:00Z");
@@ -121,7 +122,7 @@ export function MeetingEditor({ target, onClose, onDone }: { target: MeetingEdit
             />
           </label>
           <label className="flex items-center gap-3">
-            <input type="checkbox" checked={cancelled} onChange={(e) => setCancelled(e.target.checked)} className="size-4" />
+            <Checkbox checked={cancelled} onCheckedChange={(on) => setCancelled(on === true)} />
             <span>
               המפגש בוטל
               <span className="block text-xs text-ink-soft">הזמן שלו מתפנה ללימוד, ואין תזכורת.</span>

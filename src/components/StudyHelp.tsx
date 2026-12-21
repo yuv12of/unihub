@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
 import { HINT_NAMES, TAG_LABEL, byPart, comparePart, partTitle, reviewLine, splitPart, type HintPart } from "@/lib/studyTools";
 import type { MistakeLine } from "@/lib/checked";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -324,7 +325,7 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
                       {c.page != null && <span className="text-xs tabular-nums text-ink-soft">עמ׳ {c.page}</span>}
                       {c.tag !== "ok" && (
                         <label className="ms-auto flex min-h-8 items-center gap-1.5 text-xs text-ink-soft">
-                          <input type="checkbox" className="size-4" checked={c.resolved} onChange={(e) => void tick(c.id, e.target.checked)} />
+                          <Checkbox checked={c.resolved} onCheckedChange={(on) => void tick(c.id, on === true)} />
                           טופל
                         </label>
                       )}

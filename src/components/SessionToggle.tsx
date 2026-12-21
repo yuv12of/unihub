@@ -389,7 +389,7 @@ export function FocusTimer({
               {clock}
             </span>
           </div>
-          <div className="mt-6 flex flex-wrap justify-center gap-3 sm:mt-8">
+          <div role="group" aria-label="שליטה בטיימר" className="mt-6 flex flex-wrap justify-center gap-3 sm:mt-8">
             {!over && (
               <button
                 type="button"

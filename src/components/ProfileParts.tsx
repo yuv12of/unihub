@@ -9,6 +9,8 @@ import { Avatar } from "@/components/Avatar";
 import { TAB_CHOICES } from "@/components/Nav";
 import { modulesOf, pathAllowed, tabsFor } from "@/lib/modules";
 import { Icon } from "@/components/Icon";
+import { Switch } from "@/components/ui/switch";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const EMOJIS = ["🦊", "🐼", "🦉", "🐢", "🐙", "🦁", "🐧", "🐝", "🌵", "🌻", "🍀", "⚡", "🚀", "🎧", "📚", "🧠", "☕", "🎨", "⚽", "🎸", "🏀", "🐱", "🐶", "🦄"];
 
@@ -248,8 +250,8 @@ export function LookPicker({ initial, part = "look" }: { initial: LookPrefs; par
             ))}
           </div>
         </div>
-        <label className="flex items-center gap-2 self-end text-sm">
-          <input type="checkbox" checked={!!p.calm} onChange={(e) => update({ calm: e.target.checked })} className="size-5" />
+        <label className="flex min-h-10 items-center gap-2 self-end text-sm">
+          <Switch checked={!!p.calm} onCheckedChange={(v) => update({ calm: v })} />
           מצב רגוע (בלי אנימציות)
         </label>
       </div>
@@ -375,7 +377,7 @@ export function WeeklyGoal({ initial }: { initial: ProfileInput }) {
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex flex-wrap items-center gap-3">
         יעד לימוד שבועי
-        <select
+        <NativeSelect
           value={goal}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -392,13 +394,13 @@ export function WeeklyGoal({ initial }: { initial: ProfileInput }) {
           }}
           className="rounded-lg border border-rule-strong bg-surface px-3 py-2"
         >
-          <option value={0}>בלי יעד</option>
+          <NativeSelectOption value={0}>בלי יעד</NativeSelectOption>
           {[5, 8, 10, 12, 15, 20, 25, 30].map((h) => (
-            <option key={h} value={h * 60}>
+            <NativeSelectOption key={h} value={h * 60}>
               {h} שעות
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <span className="text-sm text-ink-soft" aria-live="polite">
         {pending ? "שומר…" : msg}

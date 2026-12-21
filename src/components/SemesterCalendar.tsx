@@ -26,6 +26,9 @@ import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
 import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
 import { vacationImpact, type Vacation } from "@/lib/vacation";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export type CalKind =
   "due" | "exam" | "study" | "event" | "tutorial" | "academic" | "routine";
@@ -1692,11 +1695,9 @@ function EventEditor({
                 className={field}
               />
               <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={allDay}
-                  onChange={(e) => setAllDay(e.target.checked)}
-                  className="size-4"
+                  onCheckedChange={(on) => setAllDay(on === true)}
                 />
                 כל היום
               </label>
@@ -1738,21 +1739,21 @@ function EventEditor({
             </p>
           ) : (
             <div className="flex flex-col items-start gap-2">
-              <select
+              <NativeSelect
                 value={freq}
                 onChange={(e) => setFreq(e.target.value as typeof freq)}
                 aria-label="חזרה"
                 className={field}
               >
-                <option value="none">לא חוזר</option>
-                <option value="daily">כל יום</option>
-                <option value="weekdays">בימים א׳–ה׳</option>
-                <option value="weekly">כל שבוע</option>
-                <option value="biweekly">כל שבועיים</option>
-                <option value="monthly">
+                <NativeSelectOption value="none">לא חוזר</NativeSelectOption>
+                <NativeSelectOption value="daily">כל יום</NativeSelectOption>
+                <NativeSelectOption value="weekdays">בימים א׳–ה׳</NativeSelectOption>
+                <NativeSelectOption value="weekly">כל שבוע</NativeSelectOption>
+                <NativeSelectOption value="biweekly">כל שבועיים</NativeSelectOption>
+                <NativeSelectOption value="monthly">
                   כל חודש (ב־{date ? Number(date.slice(8)) : "…"} בחודש)
-                </option>
-              </select>
+                </NativeSelectOption>
+              </NativeSelect>
               {(freq === "weekly" || freq === "biweekly") && (
                 <div
                   className="flex gap-1"
@@ -1813,11 +1814,9 @@ function EventEditor({
             <>
               <Icon name="cap" className="size-4 text-ink-soft" />
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="blocks"
                   defaultChecked={item?.blocks ?? true}
-                  className="size-4"
                 />
                 לא לשבץ לימוד בזמן הזה
               </label>
@@ -1832,11 +1831,9 @@ function EventEditor({
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                   {people.map((p) => (
                     <label key={p.id} className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         name="invite"
                         value={p.id}
-                        className="size-4"
                       />
                       {p.name.split(" ")[0]}
                     </label>
@@ -1852,7 +1849,7 @@ function EventEditor({
             <legend className="px-1 text-ink-soft">
               השינוי או המחיקה חלים על
             </legend>
-            <div className="flex flex-col gap-1.5">
+            <RadioGroup value={scope} onValueChange={(v) => setScope(v as typeof scope)} className="flex flex-col gap-1.5">
               {(
                 [
                   ["this", "רק האירוע הזה"],
@@ -1860,18 +1857,12 @@ function EventEditor({
                   ["all", "כל האירועים בסדרה"],
                 ] as const
               ).map(([v, l]) => (
-                <label key={v} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="scope"
-                    checked={scope === v}
-                    onChange={() => setScope(v)}
-                    className="size-4"
-                  />
+                <label key={v} className="flex min-h-10 items-center gap-2">
+                  <RadioGroupItem value={v} />
                   {l}
                 </label>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
         )}
 

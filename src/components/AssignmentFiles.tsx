@@ -7,6 +7,7 @@ import { addAssignmentFile, assignmentUploadUrl, deleteAssignmentFile, setAssign
 import { Icon } from "@/components/Icon";
 import { ASSIGNMENT_FILE_MAX, BOOKLET, SHEET_ACCEPT, guessAssignment, type AssignmentFile } from "@/lib/assignmentFiles";
 import { fileSize } from "@/lib/meetupFiles";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 function put(url: string, file: File, onPct: (n: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -94,14 +95,14 @@ export function AssignmentFiles({
     });
 
   const select = (value: string, onChange: (v: string) => void, aria: string) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="shrink-0 rounded-lg border border-rule-strong bg-surface px-2 py-1 text-sm" aria-label={aria}>
-      {!value && <option value="">איזו מטלה?</option>}
+    <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="shrink-0 rounded-lg border border-rule-strong bg-surface px-2 py-1 text-sm" aria-label={aria}>
+      {!value && <NativeSelectOption value="">איזו מטלה?</NativeSelectOption>}
       {options.map((o) => (
-        <option key={o.n} value={o.n}>
+        <NativeSelectOption key={o.n} value={o.n}>
           {o.label}
-        </option>
+        </NativeSelectOption>
       ))}
-    </select>
+    </NativeSelect>
   );
 
   const dropZone = (

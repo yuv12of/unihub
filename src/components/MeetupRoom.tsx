@@ -12,6 +12,7 @@ import { UNIVERSITY_SOURCES } from "@/lib/eventEdit";
 import { MARK_EXAM, MARK_Q, MATH_KEYS, MEETUP_LEAD, canMarkNotHeld, examLines, questionLines, stamp } from "@/lib/meetup";
 import type { ReadLink } from "@/lib/readings";
 import { duration, range } from "@/lib/time";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export interface MeetupData {
   code: string;
@@ -395,7 +396,7 @@ function Questions({ data }: { data: MeetupData }) {
         {data.questions.map((q) => (
           <li key={q.id}>
             <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-              <input type="checkbox" checked={asked.includes(q.id)} onChange={() => flip(q.id)} className="mt-0.5 size-5 shrink-0 accent-current" />
+              <Checkbox checked={asked.includes(q.id)} onCheckedChange={() => flip(q.id)} className="mt-0.5 shrink-0" />
               <span className={asked.includes(q.id) ? "text-ink-soft line-through decoration-rule-strong" : ""}>
                 <MathText text={q.topic} />
                 {q.detail && <span className="block text-xs text-ink-soft">{q.detail}</span>}

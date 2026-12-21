@@ -224,7 +224,7 @@ export function FocusDesktop({
               </div>
             </div>
 
-            <div className="mt-8 flex items-center gap-3">
+            <div role="group" aria-label="שליטה בטיימר" className="mt-8 flex items-center gap-3">
               {!c.over && (
                 <button type="button" onClick={c.onToggle} className="inline-flex min-w-36 items-center justify-center rounded-full border border-rule-strong px-6 py-3 text-lg hover:border-ink">
                   <Icon name={c.running ? "pause" : "play"} className="me-2 size-4" />

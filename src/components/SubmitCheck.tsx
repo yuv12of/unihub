@@ -8,6 +8,8 @@ import { CHECKLIST } from "@/lib/tracker";
 import { PART_NO_PREFIX, PART_PREFIX } from "@/lib/sheetStructure";
 import type { PacePoint } from "@/lib/pace";
 import { PaceChart } from "@/components/PaceChart";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { CSSProperties } from "react";
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -193,13 +195,12 @@ export function SubmitChecklist({
           return (
             <li key={c.id}>
               <label className="flex min-h-9 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  style={{ accentColor: color }}
+                <Checkbox
+                  className="data-[state=checked]:border-[var(--cb)] data-[state=checked]:bg-[var(--cb)]"
+                  style={{ "--cb": color } as CSSProperties}
                   checked={on}
                   disabled={!editable || pending || auto}
-                  onChange={() => onToggle([{ item: c.id, done: !on }])}
+                  onCheckedChange={() => onToggle([{ item: c.id, done: !on }])}
                 />
                 <span className={on ? "text-ink-soft line-through" : ""}>{c.text}</span>
                 {auto && <span className="text-xs text-ink-soft">(לפי הסעיפים)</span>}

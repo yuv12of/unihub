@@ -24,6 +24,8 @@ import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 type BoardRoutine = RoutineWithMembers & {
   progress: { done: number; target: number };
@@ -442,18 +444,18 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
                     )}
                     <label className="flex items-center gap-2">
                       משך
-                      <select value={f.minutes} onChange={(e) => set("minutes", Number(e.target.value))} className={field}>
+                      <NativeSelect value={f.minutes} onChange={(e) => set("minutes", Number(e.target.value))} className={field}>
                         {withValue(DURATIONS, f.minutes).map((m) => (
-                          <option key={m} value={m}>
+                          <NativeSelectOption key={m} value={m}>
                             {durLabel(m)}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                   </div>
                   {f.minutes > 0 && (
                     <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={f.blocks_study} onChange={(e) => set("blocks_study", e.target.checked)} className="size-4" />
+                      <Checkbox checked={f.blocks_study} onCheckedChange={(on) => set("blocks_study", on === true)} />
                       לא לשבץ לימוד בזמן הזה
                     </label>
                   )}
@@ -461,34 +463,34 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
               ) : (
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2">
-                    <select value={f.per_week ?? 3} onChange={(e) => set("per_week", Number(e.target.value))} className={field}>
+                    <NativeSelect value={f.per_week ?? 3} onChange={(e) => set("per_week", Number(e.target.value))} className={field}>
                       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                        <option key={n} value={n}>
+                        <NativeSelectOption key={n} value={n}>
                           {timesAWeek(n)}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </label>
                   <label className="flex items-center gap-2">
                     משך
-                    <select value={f.minutes} onChange={(e) => set("minutes", Number(e.target.value))} className={field}>
+                    <NativeSelect value={f.minutes} onChange={(e) => set("minutes", Number(e.target.value))} className={field}>
                       {withValue(DURATIONS, f.minutes).map((m) => (
-                        <option key={m} value={m}>
+                        <NativeSelectOption key={m} value={m}>
                           {durLabel(m)}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </label>
                   {f.minutes > 0 && (
                     <label className="flex items-center gap-2">
                       מתי
-                      <select value={f.time_window} onChange={(e) => set("time_window", e.target.value as TimeWindow)} className={field}>
+                      <NativeSelect value={f.time_window} onChange={(e) => set("time_window", e.target.value as TimeWindow)} className={field}>
                         {(Object.keys(WINDOWS) as TimeWindow[]).map((w) => (
-                          <option key={w} value={w}>
+                          <NativeSelectOption key={w} value={w}>
                             {WINDOWS[w].label}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                   )}
                   <p className="w-full text-sm text-ink-soft">

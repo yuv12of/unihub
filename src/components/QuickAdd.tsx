@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { addTask, quickAdd } from "@/app/act";
 import { parseQuick, parseTask } from "@/lib/quickAdd";
+import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/Icon";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 
 const EXAMPLES = [
   "אימון מחר 18:00 עם ספיר",
@@ -64,8 +68,11 @@ export function QuickAdd({ today, people, goals }: { today: string; people: { id
         });
       }}
     >
-      <div className="flex gap-2">
-        <input
+      <InputGroup>
+        <InputGroupAddon>
+          <Icon name="plus" className="size-4 text-ink-soft" />
+        </InputGroupAddon>
+        <InputGroupInput
           ref={input}
           value={text}
           onChange={(e) => {
@@ -74,14 +81,16 @@ export function QuickAdd({ today, people, goals }: { today: string; people: { id
             setError(null);
           }}
           placeholder={`הוספה מהירה: ${examples[ex % examples.length]}`}
-          className="min-w-0 flex-1 rounded-xl border border-rule bg-surface px-4 py-2.5 text-[15px] outline-none focus:border-ink"
+          className="min-h-11 text-[15px]"
           aria-label="הוספה מהירה"
           enterKeyHint="done"
         />
-        <button disabled={pending} className="rounded-xl bg-ink px-4 text-sm font-medium text-bg disabled:opacity-60">
-          {pending ? "…" : "הוספה"}
-        </button>
-      </div>
+        <InputGroupAddon align="inline-end">
+          <Button type="submit" size="sm" disabled={pending}>
+            {pending ? <Spinner /> : "הוספה"}
+          </Button>
+        </InputGroupAddon>
+      </InputGroup>
       <p className="mt-1.5 min-h-5 text-sm text-ink-soft" aria-live="polite">
         {error ? (
           <span className="text-red-700">{error}</span>
