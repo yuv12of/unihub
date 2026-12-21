@@ -26,7 +26,7 @@ function RadioGroupItem({
     <RadioGroupPrimitive.Item
       data-slot="radio-group-item"
       className={cn(
-        "aspect-square size-5 shrink-0 rounded-full border border-rule-strong bg-surface text-primary transition-colors outline-none data-[state=checked]:border-primary disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive",
+        "aspect-square size-5 shrink-0 rounded-full border border-rule-strong bg-surface text-primary transition-colors outline-none data-[state=checked]:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive",
         className
       )}
       {...props}
@@ -35,7 +35,7 @@ function RadioGroupItem({
         data-slot="radio-group-indicator"
         className="relative flex items-center justify-center"
       >
-        <CircleIcon className="absolute top-1/2 start-1/2 size-2.5 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 fill-primary" />
+        <CircleIcon className="absolute top-1/2 start-1/2 size-2.5 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 fill-ink" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   )

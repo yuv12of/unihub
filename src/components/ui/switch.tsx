@@ -24,7 +24,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block rounded-full bg-surface shadow-sm ring-0 transition-transform group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 data-[state=checked]:translate-x-5 rtl:data-[state=checked]:-translate-x-5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-4 rtl:group-data-[size=sm]/switch:data-[state=checked]:-translate-x-4 data-[state=unchecked]:translate-x-0"
+          "pointer-events-none block rounded-full bg-surface shadow-sm ring-0 transition-transform data-[state=checked]:bg-primary-foreground group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 data-[state=checked]:translate-x-5 rtl:data-[state=checked]:-translate-x-5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-4 rtl:group-data-[size=sm]/switch:data-[state=checked]:-translate-x-4 data-[state=unchecked]:translate-x-0"
         )}
       />
     </SwitchPrimitive.Root>

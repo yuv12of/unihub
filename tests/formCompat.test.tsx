@@ -62,6 +62,22 @@ describe("form compatibility", () => {
     expect(document.querySelector("form select")).not.toBeNull();
   });
 
+  it("select keeps its natural width unless asked to stretch", () => {
+    // the wrapper widens only for an explicit w-full; a default w-full would stretch inline selects in rows
+    render(
+      <>
+        <NativeSelect aria-label="inline">
+          <NativeSelectOption value="1">1</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect aria-label="wide" className="w-full">
+          <NativeSelectOption value="1">1</NativeSelectOption>
+        </NativeSelect>
+      </>,
+    );
+    expect(screen.getByRole("combobox", { name: "inline" }).classList.contains("w-full")).toBe(false);
+    expect(screen.getByRole("combobox", { name: "wide" }).classList.contains("w-full")).toBe(true);
+  });
+
   it("radio group posts the chosen value", () => {
     render(
       <form>
