@@ -48,4 +48,10 @@ describe("shadcn token bridge", () => {
     const uses = css.match(/--color-[\w-]+:\s*var\(--highlight[\w-]*\)/g) ?? [];
     expect(uses.every((u) => u.startsWith("--color-highlight"))).toBe(true);
   });
+
+  it("keeps the glass overlay rule in the components layer, so bg-* utilities still win", () => {
+    // unlayered CSS beats Tailwind utilities; the full-screen focus timer sets bg-surface and must stay solid
+    const layered = /@layer components \{\s*:root\[data-style="glass"\] \.overlay-surface/;
+    expect(css).toMatch(layered);
+  });
 });

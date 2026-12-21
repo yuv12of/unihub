@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { addPastExam, deletePastExam } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { duration } from "@/lib/time";
+import { useConfirm } from "@/components/ui/confirm";
 
 export interface BankRow {
   id: string;
@@ -20,6 +21,7 @@ const field = "min-w-0 rounded-lg border border-rule bg-surface px-3 py-2 text-s
 
 /** Past exams I collected (link to the PDF), and a timed mock exam for each. */
 export function PastExamBank({ code, rows, editable }: { code: string; rows: BankRow[]; editable: boolean }) {
+  const confirm = useConfirm();
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
   const [questions, setQuestions] = useState("");
@@ -61,8 +63,8 @@ export function PastExamBank({ code, rows, editable }: { code: string; rows: Ban
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => {
-                  if (!confirm(`למחוק את ${r.label}? גם הניסיונות שלה יימחקו.`)) return;
+                onClick={async () => {
+                  if (!(await confirm({ title: `למחוק את ${r.label}?`, body: "גם הניסיונות שלה יימחקו.", destructive: true }))) return;
                   start(async () => {
                     try {
                       await deletePastExam(r.id);

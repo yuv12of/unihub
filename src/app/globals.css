@@ -733,9 +733,12 @@ main:has(.page-wide) { max-width: none; }
 .tex-display { direction: ltr; overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
 .tex-block .katex { font-size: 1.08em; }
 
-/* Glass style: overlays are frosted like its panels. */
-:root[data-style="glass"] .overlay-surface {
-  background: var(--panel-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+/* Glass style: overlays are frosted like its panels. Layered, so bg-* utilities (a full-screen
+   view that sets bg-surface) still win. */
+@layer components {
+  :root[data-style="glass"] .overlay-surface {
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+  }
 }

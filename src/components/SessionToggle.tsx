@@ -2,6 +2,7 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import {
   addStuck,
   endStudyLive,
@@ -321,13 +322,9 @@ export function FocusTimer({
   const fb = view === "book" ? docs.book : view === "assignment" ? docs.assignment : null;
   const inBook = !!fb;
   const cards = (docs.prefer === "assignment" ? [docs.assignment, docs.book] : [docs.book, docs.assignment]).filter((d): d is ReaderDoc => !!d);
-  return createPortal(
-    <div
-      className={`fixed inset-0 z-50 bg-surface ${inBook ? "flex flex-col" : "overflow-y-auto"}`}
-      role="dialog"
-      aria-modal
-      aria-label="טיימר ריכוז"
-    >
+  // Escape and outside taps don't end a running timer: leaving goes through its own buttons.
+  return (
+    <ResponsiveDialog full open onOpenChange={() => {}} title="טיימר ריכוז" className={`gap-0 bg-surface ${inBook ? "flex flex-col overflow-hidden" : "block overflow-y-auto"}`}>
       {inBook && fb && (
         <>
           <div className="flex shrink-0 items-center gap-2 border-b border-rule px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
@@ -457,8 +454,7 @@ export function FocusTimer({
         />
         {courseCode && docs.ready && <FocusAssignment courseCode={courseCode} n={progressOf} className="w-full max-w-sm border-t border-rule pt-6" />}
       </div>
-    </div>,
-    document.body,
+    </ResponsiveDialog>
   );
 }
 
@@ -564,7 +560,7 @@ function FocusWrap({ summary, onClose }: { summary: { headline: string; lines: s
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-surface px-6 text-center" role="dialog" aria-modal aria-label="סיכום זמן הריכוז">
+    <ResponsiveDialog full open onOpenChange={(o) => !o && close.current()} title="סיכום זמן הריכוז" className="grid place-items-center bg-surface px-6 text-center">
       <div className="max-w-sm">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-ink text-bg">
           <Icon name="check" className="size-7" />
@@ -579,6 +575,6 @@ function FocusWrap({ summary, onClose }: { summary: { headline: string; lines: s
           סגירה
         </button>
       </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

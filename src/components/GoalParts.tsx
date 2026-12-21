@@ -9,6 +9,7 @@ import { duration, fromIsraelLocal, israelLocal } from "@/lib/time";
 import { Icon } from "@/components/Icon";
 import { ProgressRing, Spark } from "@/components/GoalViz";
 import { AREAS, BOARD, COLORS, MODES, STATUSES, TEMPLATES, colorVar, type GoalArea, type GoalColor, type GoalStatus, type Milestone, type ProgressMode, type Task } from "@/lib/goalMeta";
+import { useConfirm } from "@/components/ui/confirm";
 
 const field = "w-full rounded-lg border border-rule-strong bg-surface px-3 py-2";
 
@@ -214,6 +215,7 @@ export interface TemplateChoice {
 }
 
 export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boolean; templates?: TemplateChoice[] }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState(startOpen);
   const [title, setTitle] = useState("");
@@ -297,8 +299,9 @@ export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boo
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => {
-                  if (confirm(`למחוק את התבנית ״${tpl.name}״? מטרות שנוצרו ממנה לא ישתנו.`)) run(() => deleteGoalTemplate(tpl.id), () => setTplId(null));
+                onClick={async () => {
+                  if (await confirm({ title: `למחוק את התבנית ״${tpl.name}״?`, body: "מטרות שנוצרו ממנה לא ישתנו.", destructive: true }))
+                    run(() => deleteGoalTemplate(tpl.id), () => setTplId(null));
                 }}
                 className="btn-ghost text-sm text-bad"
               >

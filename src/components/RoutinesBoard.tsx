@@ -22,6 +22,8 @@ import {
 import type { Person, RoutineWithMembers } from "@/lib/userdata";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 
 type BoardRoutine = RoutineWithMembers & {
   progress: { done: number; target: number };
@@ -342,16 +344,9 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
     });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-center" role="dialog" aria-modal aria-label="שגרה">
-      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between">
-          <h2 className="section-title">{f.id ? "עריכת שגרה" : "שגרה חדשה"}</h2>
-          <button onClick={onClose} className="-m-2 grid size-9 place-items-center rounded-full text-ink-soft hover:bg-bg hover:text-ink" aria-label="סגירה">
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-4">
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={f.id ? "עריכת שגרה" : "שגרה חדשה"} className="sm:max-w-lg">
+      <div>
+        <div className="space-y-4">
           <div className="flex gap-2">
             <input
               value={f.emoji ?? ""}
@@ -530,9 +525,9 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
 
           {error && <p className="text-sm text-red-700">{error}</p>}
           <div className="flex items-center gap-3">
-            <button disabled={pending} onClick={submit} className="rounded-lg bg-ink px-5 py-2.5 font-medium text-bg disabled:opacity-60">
+            <Button disabled={pending} onClick={submit}>
               {pending ? "שומר…" : "שמירה"}
-            </button>
+            </Button>
             {f.id && (
               <button
                 disabled={pending}
@@ -550,6 +545,6 @@ function RoutineForm({ initial, people, onClose }: { initial: Partial<RoutineInp
           </div>
         </div>
       </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

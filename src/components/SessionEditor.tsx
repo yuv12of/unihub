@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { setSessionMove } from "@/app/act";
 import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { duration } from "@/lib/time";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -58,15 +60,6 @@ export function SessionEditor({
   const [minutes, setMinutes] = useState(minutes0);
   const [pending, run] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, []);
 
   const end = start ? hhmm(Math.min(toMin(start) + minutes, 24 * 60)).replace("24:00", "00:00") : "";
   const tooLate = start ? toMin(start) + minutes > 24 * 60 : false;
@@ -85,12 +78,9 @@ export function SessionEditor({
   const field = "rounded-lg border border-rule-strong bg-surface px-2 py-1.5";
   const min = today > addDays(planned, -13) ? today : addDays(planned, -13);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 sm:items-center sm:p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={title}>
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="session-editor-title"
-        className={`panel max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none p-5 sm:rounded-b-[inherit] ${pending ? "opacity-70" : ""}`}
+        className={pending ? "opacity-70" : ""}
         onSubmit={(e) => {
           e.preventDefault();
           if (tooLate) return setError("המפגש צריך להסתיים עד חצות");
@@ -100,15 +90,7 @@ export function SessionEditor({
           );
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="session-editor-title" className="section-title">
-            {title}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-ink-soft hover:bg-bg hover:text-ink">
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft">
           {moved ? "המפגש הזה כבר הוזז ממקומו בתוכנית." : "מפגש לימוד מהתוכנית."} מפגשים אחרים שיחפפו באותו יום יזוזו לזמן הפנוי הבא.
         </p>
 
@@ -172,20 +154,20 @@ export function SessionEditor({
           </p>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={pending || minutes < 15 || !start} className="btn-primary rounded-lg px-4">
+          <Button type="submit" disabled={pending || minutes < 15 || !start}>
             שמירה
-          </button>
-          <button type="button" onClick={onClose} className="btn-ghost rounded-lg px-3">
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
             ביטול
-          </button>
+          </Button>
           <span className="flex-1" />
           {moved && (
-            <button type="button" disabled={pending} onClick={() => go(() => setSessionMove(sessionKey, null), "המפגש חזר למקומו בתוכנית")} className="btn rounded-lg px-3">
+            <Button type="button" variant="outline" disabled={pending} onClick={() => go(() => setSessionMove(sessionKey, null), "המפגש חזר למקומו בתוכנית")}>
               חזרה לתוכנית
-            </button>
+            </Button>
           )}
         </div>
       </form>
-    </div>
+    </ResponsiveDialog>
   );
 }

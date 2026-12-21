@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { logStudy } from "@/app/act";
 import { FocusTimer } from "@/components/SessionToggle";
 import { FOCUS_EVENT, type FocusRequest } from "@/components/focusShared";
 import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 
 const KEY = "quicklog:last";
 const DURATIONS = [25, 45, 60, 90];
@@ -87,79 +88,72 @@ export function QuickLog({ courses }: { courses: { code: string; short: string; 
       >
         <Icon name="timer" className="size-6" />
       </button>
-      {open &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setOpen(false)} role="presentation">
-            <div
-              role="dialog"
-              aria-modal
-              aria-label="רישום לימוד"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-              className="w-full max-w-md rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
-            >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-rule sm:hidden" aria-hidden />
-              <h2 className="section-title">כמה למדת?</h2>
-              {courses.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {courses.map((c) => (
-                    <button key={c.code} type="button" onClick={() => setCourse(c.code)} className={chip(course === c.code)}>
-                      <span className="me-1.5 inline-block size-2 rounded-full" style={{ background: c.color }} aria-hidden />
-                      {c.short}
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => setCourse(null)} className={chip(course === null)}>
-                    אחר
-                  </button>
-                </div>
-              )}
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                {DURATIONS.map((m) => (
-                  <button key={m} type="button" disabled={pending} onClick={() => save(m)} className={`rounded-xl border py-3 text-center ${minutes === m ? "border-ink" : "border-rule"} hover:border-ink`}>
-                    <span className="block text-lg font-semibold tabular-nums">{m}</span>
-                    <span className="text-xs text-ink-soft">דק׳</span>
-                  </button>
-                ))}
-              </div>
-              <form
-                className="mt-3 flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (Number(custom) > 0) save(Number(custom));
-                }}
-              >
-                <input
-                  value={custom}
-                  onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))}
-                  inputMode="numeric"
-                  placeholder="מספר אחר של דקות"
-                  className="min-w-0 flex-1 rounded-xl border border-rule bg-bg px-3 py-2"
-                  aria-label="דקות"
-                />
-                <button disabled={pending || !custom} className="rounded-xl border border-rule px-4 disabled:opacity-40">
-                  שמירה
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="כמה למדת?">
+        <div>
+          {courses.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {courses.map((c) => (
+                <button key={c.code} type="button" onClick={() => setCourse(c.code)} className={chip(course === c.code)}>
+                  <span className="me-1.5 inline-block size-2 rounded-full" style={{ background: c.color }} aria-hidden />
+                  {c.short}
                 </button>
-              </form>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setTimer(true);
-                }}
-                className="mt-4 flex w-full items-center justify-center rounded-xl bg-ink py-3 font-medium text-bg"
-              >
-                <Icon name="play" className="me-1.5 size-4" />
-                להתחיל טיימר במקום
+              ))}
+              <button type="button" onClick={() => setCourse(null)} className={chip(course === null)}>
+                אחר
               </button>
-              {msg && (
-                <p className="mt-3 text-center text-sm" aria-live="polite">
-                  {msg}
-                </p>
-              )}
             </div>
-          </div>,
-          document.body,
-        )}
+          )}
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {DURATIONS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={pending}
+                onClick={() => save(m)}
+                className={`rounded-xl border py-3 text-center ${minutes === m ? "border-ink" : "border-rule"} hover:border-ink`}
+              >
+                <span className="block text-lg font-semibold tabular-nums">{m}</span>
+                <span className="text-xs text-ink-soft">דק׳</span>
+              </button>
+            ))}
+          </div>
+          <form
+            className="mt-3 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (Number(custom) > 0) save(Number(custom));
+            }}
+          >
+            <input
+              value={custom}
+              onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              placeholder="מספר אחר של דקות"
+              className="min-w-0 flex-1 rounded-xl border border-rule bg-bg px-3 py-2"
+              aria-label="דקות"
+            />
+            <Button variant="outline" disabled={pending || !custom}>
+              שמירה
+            </Button>
+          </form>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setTimer(true);
+            }}
+            className="mt-4 flex w-full items-center justify-center rounded-xl bg-ink py-3 font-medium text-bg"
+          >
+            <Icon name="play" className="me-1.5 size-4" />
+            להתחיל טיימר במקום
+          </button>
+          {msg && (
+            <p className="mt-3 text-center text-sm" aria-live="polite">
+              {msg}
+            </p>
+          )}
+        </div>
+      </ResponsiveDialog>
       {timer && (
         <FocusTimer
           storageKey="timer:free"

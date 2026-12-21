@@ -10,6 +10,7 @@ import { UserBadge, UserPanel } from "@/components/UserBadge";
 import { LiveClock } from "@/components/LiveClock";
 import { ScrollReset } from "@/components/ScrollReset";
 import { SwRegister } from "@/components/SwRegister";
+import { ConfirmHost } from "@/components/ui/confirm";
 import { semester, themeOf } from "@/lib/semester";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -44,6 +45,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <ScrollReset />
         </Suspense>
         <SwRegister />
+        <ConfirmHost />
         <Suspense fallback={null}>
           <QuickLogMount />
         </Suspense>
