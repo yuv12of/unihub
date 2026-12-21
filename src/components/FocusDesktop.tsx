@@ -139,7 +139,7 @@ export function FocusDesktop({
                 type="button"
                 onClick={() => onView(v)}
                 aria-pressed={view === v}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm ${view === v ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm ${view === v ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
               >
                 <Icon name={icon} className="size-4" />
                 {label}

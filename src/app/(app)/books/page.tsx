@@ -46,11 +46,11 @@ async function Library({ searchParams }: { searchParams: PageProps<"/books">["se
   return (
     <div className="mt-6 space-y-8">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/books" className={`rounded-full border px-3.5 py-1.5 text-sm ${!only ? "border-accent bg-accent text-on-accent" : "border-rule"}`}>
+        <Link href="/books" className={`rounded-full border px-3.5 py-1.5 text-sm ${!only ? "border-primary bg-primary text-on-accent" : "border-rule"}`}>
           הכל
         </Link>
         {withBooks.map((c) => (
-          <Link key={c.code} href={`/books?course=${c.code}`} className={`rounded-full border px-3.5 py-1.5 text-sm ${only === c.code ? "border-accent bg-accent text-on-accent" : "border-rule"}`}>
+          <Link key={c.code} href={`/books?course=${c.code}`} className={`rounded-full border px-3.5 py-1.5 text-sm ${only === c.code ? "border-primary bg-primary text-on-accent" : "border-rule"}`}>
             <span className="me-1.5 inline-block size-2 rounded-full" style={{ background: c.color }} aria-hidden />
             {c.short}
           </Link>

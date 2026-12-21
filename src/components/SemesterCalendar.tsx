@@ -1798,7 +1798,7 @@ function EventEditor({
                               : [...pickedDays, d].sort(),
                           )
                         }
-                        className={`grid size-11 place-items-center rounded-full border text-sm sm:size-9 sm:text-xs ${on ? "border-accent bg-accent text-on-accent" : "border-rule-strong text-ink-soft hover:border-ink"}`}
+                        className={`grid size-11 place-items-center rounded-full border text-sm sm:size-9 sm:text-xs ${on ? "border-primary bg-primary text-on-accent" : "border-rule-strong text-ink-soft hover:border-ink"}`}
                       >
                         {l}
                       </button>
@@ -2033,7 +2033,7 @@ function RoutineEditor({ item, onClose, onDone }: { item: CalItem; onClose: () =
               ["all", "כל השגרה"],
             ] as const
           ).map(([v, l]) => (
-            <label key={v} className={`flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center ${scope === v ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"}`}>
+            <label key={v} className={`flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center ${scope === v ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}>
               <input type="radio" name="scope" value={v} checked={scope === v} onChange={() => setScope(v)} className="sr-only" />
               {l}
             </label>

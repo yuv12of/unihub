@@ -80,7 +80,7 @@ export function SessionToggle({
         <button
           type="button"
           onClick={() => setTimer(true)}
-          className="inline-flex min-h-11 items-center rounded-full bg-on-accent px-5 py-2.5 font-semibold text-accent"
+          className="inline-flex min-h-11 items-center rounded-full bg-on-accent px-5 py-2.5 font-semibold text-primary"
         >
           <Icon name="play" className="me-1.5 size-4" />
           להתחיל עכשיו

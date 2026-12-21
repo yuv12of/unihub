@@ -74,7 +74,7 @@ export function QuickLog({ courses }: { courses: { code: string; short: string; 
       }
     });
 
-  const chip = (on: boolean) => `rounded-full border px-3.5 py-2 text-sm ${on ? "border-accent bg-accent text-on-accent" : "border-rule"}`;
+  const chip = (on: boolean) => `rounded-full border px-3.5 py-2 text-sm ${on ? "border-primary bg-primary text-on-accent" : "border-rule"}`;
   const title = course ? `לימוד ב${courses.find((c) => c.code === course)?.short ?? ""}` : "לימוד";
 
   return (

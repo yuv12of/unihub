@@ -264,7 +264,7 @@ export function AssignmentReader({
                   onClick={() => pick(d)}
                   aria-pressed={doc === d}
                   title={d === "book" ? "הספר של הקורס (B)" : "דף המטלה (B)"}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${doc === d ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${doc === d ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
                 >
                   <Icon name={d === "book" ? "book" : "pencil"} className="size-4" />
                   {label}
@@ -302,12 +302,12 @@ export function AssignmentReader({
         {phoneTabs && (
           <div className="mt-2 flex gap-1 lg:hidden" role="tablist" aria-label="תצוגה">
             {docs.map(([d, label]) => (
-              <button key={d} type="button" role="tab" aria-selected={side === "read" && doc === d} onClick={() => pick(d)} className={`flex-1 rounded-full py-1.5 text-sm ${side === "read" && doc === d ? "bg-accent text-on-accent" : "text-ink-soft"}`}>
+              <button key={d} type="button" role="tab" aria-selected={side === "read" && doc === d} onClick={() => pick(d)} className={`flex-1 rounded-full py-1.5 text-sm ${side === "read" && doc === d ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
                 {label}
               </button>
             ))}
             {tracked && (
-              <button type="button" role="tab" aria-selected={side === "tools"} onClick={() => setSide("tools")} className={`flex-1 rounded-full py-1.5 text-sm ${side === "tools" ? "bg-accent text-on-accent" : "text-ink-soft"}`}>
+              <button type="button" role="tab" aria-selected={side === "tools"} onClick={() => setSide("tools")} className={`flex-1 rounded-full py-1.5 text-sm ${side === "tools" ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
                 מעקב וכלים
               </button>
             )}

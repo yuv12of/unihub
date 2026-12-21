@@ -1,3 +1,4 @@
+import { DirectionProvider } from "@/components/ui/direction";
 import type { Metadata, Viewport } from "next";
 // Fonts are bundled from npm (no build-time call to Google Fonts).
 import "@fontsource-variable/heebo";
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <DirectionProvider dir="rtl">{children}</DirectionProvider>
+      </body>
     </html>
   );
 }
