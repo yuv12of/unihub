@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FOCUS_EVENT, useMinWidth, type FocusRequest } from "@/components/focusShared";
 import { createPortal } from "react-dom";
@@ -156,9 +157,9 @@ export function FocusDesktop({
               {c.clock}
             </span>
             {!c.over && (
-              <button type="button" onClick={c.onToggle} className="grid size-8 place-items-center rounded-full hover:bg-bg" aria-label={c.running ? "השהיה" : "המשך"} title={`${c.running ? "השהיה" : "המשך"} (K)`}>
+              <IconTip label={`${c.running ? "השהיה" : "המשך"} (K)`}><button type="button" onClick={c.onToggle} className="grid size-8 place-items-center rounded-full hover:bg-bg" aria-label={c.running ? "השהיה" : "המשך"}>
                 <Icon name={c.running ? "pause" : "play"} className="size-3.5" />
-              </button>
+              </button></IconTip>
             )}
             <button type="button" onClick={c.onFinish} className="rounded-full bg-ink px-3 py-1 text-sm font-medium text-bg">
               סיימתי
@@ -167,21 +168,21 @@ export function FocusDesktop({
         )}
 
         {inBook && (
-          <button type="button" onClick={() => setPanel(!panel)} aria-pressed={panel} className={tool} title="משימות, התקדמות במטלה, נתקעתי ומוזיקה">
+          <IconTip label="משימות, התקדמות במטלה, נתקעתי ומוזיקה"><button type="button" onClick={() => setPanel(!panel)} aria-pressed={panel} className={tool}>
             <Icon name="list" className="size-4" />
             <span className="hidden xl:inline">{panel ? "הסתרת המשימות" : "משימות"}</span>
-          </button>
+          </button></IconTip>
         )}
         {pip.supported && (
-          <button type="button" onClick={pip.toggle} className={tool} aria-pressed={pip.open} aria-label="חלון צף" title="חלון צף (P)">
+          <IconTip label="חלון צף (P)"><button type="button" onClick={pip.toggle} className={tool} aria-pressed={pip.open} aria-label="חלון צף">
             <Icon name="pip" className="size-4" />
             <span className={inBook ? "hidden 2xl:inline" : ""}>{pip.open ? "סגירת החלון הצף" : "חלון צף"}</span>
-          </button>
+          </button></IconTip>
         )}
-        <button type="button" onClick={toggleFull} className={tool} aria-label={full ? "יציאה ממסך מלא" : "מסך מלא"} title="מסך מלא (F)">
+        <IconTip label="מסך מלא (F)"><button type="button" onClick={toggleFull} className={tool} aria-label={full ? "יציאה ממסך מלא" : "מסך מלא"}>
           <Icon name={full ? "shrink" : "expand"} className="size-4" />
           <span className={inBook ? "hidden 2xl:inline" : ""}>{full ? "יציאה ממסך מלא" : "מסך מלא"}</span>
-        </button>
+        </button></IconTip>
         <button type="button" onClick={c.onCancel} className={`${tool} text-ink-soft`}>
           <Icon name="close" className="size-4" />
           ביטול

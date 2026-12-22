@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useEffect, useState } from "react";
 import { saveLook } from "@/app/act";
 import { Icon, type IconName } from "@/components/Icon";
@@ -29,15 +30,15 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     saveLook({ theme: t }).catch(() => {});
   };
   return (
-    <button
+    <IconTip label={`ערכת צבעים: ${LABEL[theme]}`}><button
       type="button"
       onClick={() => apply(NEXT[theme])}
       className={`inline-flex items-center text-ink-soft hover:text-ink ${compact ? "size-9 justify-center rounded-full hover:bg-surface" : ""}`}
       aria-label={`ערכת צבעים: ${LABEL[theme]}`}
-      title={`ערכת צבעים: ${LABEL[theme]}`}
+     
     >
       <Icon name={ICON[theme]} className="size-5" />
       {!compact && <span className="ms-1.5">{LABEL[theme]}</span>}
-    </button>
+    </button></IconTip>
   );
 }

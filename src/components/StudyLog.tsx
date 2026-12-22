@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { addStudyEntry, deleteStudyEntry, restoreStudyEntry, updateStudyEntry } from "@/app/act";
@@ -268,14 +269,14 @@ function EntryRow({
           </label>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="קורס">
             {courses.map((c) => (
-              <button key={c.code} type="button" aria-pressed={code === c.code} onClick={() => setCode(c.code)} className="chip text-sm">
+              <Toggle variant="chip" key={c.code} pressed={code === c.code} onPressedChange={() => setCode(c.code)} className="text-sm">
                 <span className="size-2 rounded-full" style={{ background: c.color }} aria-hidden />
                 {c.short}
-              </button>
+              </Toggle>
             ))}
-            <button type="button" aria-pressed={code === null} onClick={() => setCode(null)} className="chip text-sm">
+            <Toggle variant="chip" pressed={code === null} onPressedChange={() => setCode(null)} className="text-sm">
               אחר
-            </button>
+            </Toggle>
           </div>
         </div>
       ) : (
@@ -373,20 +374,20 @@ function AddHours({
       </label>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="קורס">
         {courses.map((c) => (
-          <button key={c.code} type="button" aria-pressed={code === c.code} onClick={() => setCode(c.code)} className="chip text-sm">
+          <Toggle variant="chip" key={c.code} pressed={code === c.code} onPressedChange={() => setCode(c.code)} className="text-sm">
             <span className="size-2 rounded-full" style={{ background: c.color }} aria-hidden />
             {c.short}
-          </button>
+          </Toggle>
         ))}
-        <button type="button" aria-pressed={code === null} onClick={() => setCode(null)} className="chip text-sm">
+        <Toggle variant="chip" pressed={code === null} onPressedChange={() => setCode(null)} className="text-sm">
           אחר
-        </button>
+        </Toggle>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {[30, 45, 60, 90].map((m) => (
-          <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)} className="chip text-sm tabular-nums">
+          <Toggle variant="chip" key={m} pressed={minutes === m} onPressedChange={() => setMinutes(m)} className="text-sm tabular-nums">
             {duration(m)}
-          </button>
+          </Toggle>
         ))}
         <input
           type="number"

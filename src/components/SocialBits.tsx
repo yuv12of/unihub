@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { addEvent, findCommonSlots, markNotificationsRead, sendCheer } from "@/app/act";
@@ -20,8 +21,8 @@ export function CheerButtons({ to, label }: { to: string; label: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {CHEERS.map(([e, name]) => (
-        <button
-          key={e}
+        <IconTip key={e} label={name}><button
+         
           type="button"
           disabled={pending || !!sent}
           onClick={() =>
@@ -32,10 +33,10 @@ export function CheerButtons({ to, label }: { to: string; label: string }) {
           }
           className={`grid size-8 place-items-center rounded-full border text-base transition ${sent === e ? "border-ink bg-highlight" : "border-rule hover:border-ink"} disabled:cursor-default`}
           aria-label={`לשלוח ${name}`}
-          title={name}
+         
         >
           {e}
-        </button>
+        </button></IconTip>
       ))}
       {sent && <span className="ms-1 text-xs text-ink-soft">נשלח</span>}
     </span>
@@ -109,11 +110,11 @@ export function GroupFinder({ people }: { people: { id: string; name: string; sh
         {people.map((p) => {
           const on = chosen.includes(p.id);
           return (
-            <button
-              key={p.id}
+            <IconTip key={p.id} label={p.shares ? undefined : "לא משתף/ת לו״ז"}><button
+             
               type="button"
               disabled={!p.shares}
-              title={p.shares ? undefined : "לא משתף/ת לו״ז"}
+             
               onClick={() => {
                 setChosen(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]);
                 setSlots(null);
@@ -121,7 +122,7 @@ export function GroupFinder({ people }: { people: { id: string; name: string; sh
               className={`rounded-full border px-3 py-1 text-sm ${on ? "border-primary bg-primary text-on-accent" : "border-rule"} disabled:opacity-40`}
             >
               {p.name.split(" ")[0]}
-            </button>
+            </button></IconTip>
           );
         })}
       </div>

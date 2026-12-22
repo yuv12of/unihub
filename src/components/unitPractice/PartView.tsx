@@ -1,4 +1,5 @@
 "use client";
+import { Toggle } from "@/components/ui/toggle";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Tex } from "@/components/Tex";
@@ -178,9 +179,9 @@ export function PartView({ part, locked }: { part: Part; locked: boolean }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm text-ink-soft">הציון שלי לסעיף:</span>
                 {GRADES.map((g) => (
-                  <button key={g.key} className="chip" aria-pressed={grade === g.key} disabled={pending} onClick={() => save(g.key)}>
+                  <Toggle variant="chip" key={g.key} pressed={grade === g.key} disabled={pending} onPressedChange={() => save(g.key)}>
                     {g.label}
-                  </button>
+                  </Toggle>
                 ))}
                 {saved && <span className="text-xs text-ok">נשמר{grade !== "full" ? " · נוסף לנקודות התקיעה" : ""}</span>}
               </div>

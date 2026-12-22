@@ -11,12 +11,14 @@ import { LiveClock } from "@/components/LiveClock";
 import { ScrollReset } from "@/components/ScrollReset";
 import { SwRegister } from "@/components/SwRegister";
 import { ConfirmHost } from "@/components/ui/confirm";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { semester, themeOf } from "@/lib/semester";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     // Phone: a fixed-height shell. Only the middle part scrolls, and the tab bar is a normal
     // element at the bottom (not position:fixed), so iOS can't drag it along when the page scrolls.
+    <TooltipProvider delayDuration={300}>
     <div className="flex h-dvh flex-col md:flex-row lg:h-auto lg:min-h-dvh">
       {/* PC: sidebar on the start (right) side. iPad portrait (md): the same items as an icon rail. */}
       <aside className="app-sidebar hidden overflow-y-auto [scrollbar-width:none] md:sticky md:top-0 md:flex md:h-dvh md:w-[4.5rem] md:shrink-0 md:flex-col md:border-e md:border-rule md:bg-surface md:px-2 md:py-5 lg:w-60 lg:px-5 lg:py-7">
@@ -71,6 +73,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <TabBarWithBadges />
       </Suspense>
     </div>
+    </TooltipProvider>
   );
 }
 

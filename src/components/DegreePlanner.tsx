@@ -1,5 +1,7 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
+import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { saveDegreePlan, saveScenarios } from "@/app/act";
@@ -302,18 +304,18 @@ export function DegreePlanner({
     <div className="mt-6 space-y-6">
       {/* plan versions */}
       <nav aria-label="גרסאות התכנית" className="flex flex-wrap items-center gap-2">
-        <button type="button" className="chip" aria-pressed={isMain} onClick={() => setView("main")}>
+        <Toggle variant="chip" pressed={isMain} onPressedChange={() => setView("main")}>
           התכנית הראשית
-        </button>
+        </Toggle>
         {scenarios.map((s) => (
-          <button key={s.id} type="button" className="chip" aria-pressed={view === s.id} onClick={() => setView(s.id)}>
+          <Toggle variant="chip" key={s.id} pressed={view === s.id} onPressedChange={() => setView(s.id)}>
             {s.name}
-          </button>
+          </Toggle>
         ))}
         {editable && scenarios.length < MAX_SCENARIOS && (
-          <button type="button" className="btn-ghost rounded-lg px-2 text-sm" onClick={newScenario} title="עותק של מה שמוצג עכשיו, לשחק בו בלי לשנות את התכנית">
+          <IconTip label="עותק של מה שמוצג עכשיו, לשחק בו בלי לשנות את התכנית"><button type="button" className="btn-ghost rounded-lg px-2 text-sm" onClick={newScenario}>
             <Icon name="plus" /> תרחיש &quot;מה אם&quot;
-          </button>
+          </button></IconTip>
         )}
       </nav>
       {scenario && (
@@ -397,9 +399,9 @@ export function DegreePlanner({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="section-title me-auto">סמסטר אחר סמסטר{scenario ? ` · ${scenario.name}` : ""}</h2>
           {editable && (
-            <button type="button" className="btn rounded-lg px-3 text-sm" onClick={auto} title="משבץ מחדש את כל מה שעוד לא התחיל, לפי תנאי הקדם, ההיצע והקצב">
+            <IconTip label="משבץ מחדש את כל מה שעוד לא התחיל, לפי תנאי הקדם, ההיצע והקצב"><button type="button" className="btn rounded-lg px-3 text-sm" onClick={auto}>
               <Icon name="sparkle" /> שיבוץ אוטומטי
-            </button>
+            </button></IconTip>
           )}
           {undo && undo.view === view && (
             <button type="button" className="btn-ghost rounded-lg px-3 text-sm" onClick={() => commit(undo.plan)}>

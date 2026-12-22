@@ -235,7 +235,7 @@ export function Icon({ name, className = "size-[1.15em]", label, style }: { name
 
 /**
  * The one chevron. RTL aware: "forward" points left (next / open page), "back" points right.
- * "down" is for disclosures; pass open to turn it up (it also turns inside an open <details>).
+ * "down" is for disclosures; pass open to turn it up (it also turns inside an open disclosure).
  */
 export function Chevron({ dir = "down", open = false, className = "size-4" }: { dir?: "down" | "forward" | "back"; open?: boolean; className?: string }) {
   const name: IconName = dir === "down" ? "chevronDown" : dir === "forward" ? "chevronLeft" : "chevronRight";

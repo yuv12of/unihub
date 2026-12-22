@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { assignmentUploadUrl, attachUnitSolution } from "@/app/act";
@@ -51,26 +52,13 @@ export function UnitUpload({
       <p className="text-sm text-ink-soft">
         פתק אחד ב־Notability לכל השאלות? מייצאים אותו כ־PDF ומעלים כאן. כדאי לכתוב &quot;שאלה 1&quot;, &quot;שאלה 2&quot;… בראש כל שאלה, כדי שהבדיקה תמצא אותה.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <ToggleGroup type="multiple" variant="chip" aria-label="השאלות בקובץ" value={[...chosen]} onValueChange={(ids) => setChosen(new Set(ids))}>
         {questions.map((q) => (
-          <label key={q.id} className="chip cursor-pointer" aria-pressed={chosen.has(q.id)}>
-            <input
-              type="checkbox"
-              className="sr-only"
-              checked={chosen.has(q.id)}
-              onChange={(e) =>
-                setChosen((s) => {
-                  const next = new Set(s);
-                  if (e.target.checked) next.add(q.id);
-                  else next.delete(q.id);
-                  return next;
-                })
-              }
-            />
+          <ToggleGroupItem key={q.id} value={q.id}>
             שאלה {q.n}
-          </label>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       <div className="flex flex-wrap items-center gap-3">
         <label className={`btn-primary cursor-pointer ${pending ? "pointer-events-none opacity-60" : ""}`}>
           העלאת PDF של היחידה

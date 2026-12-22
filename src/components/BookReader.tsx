@@ -1,5 +1,7 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
+import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -142,16 +144,16 @@ export function BookReader({
           <div className="hidden sm:flex">
             <FitControls fit={view.fit} zoom={view.zoom} onChange={setView} />
           </div>
-          <button
+          <IconTip label="לקרוא עם טיימר ריכוז"><button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: { course: book.course, book: book.id, idx: chapter.idx } }))}
             className="hidden shrink-0 items-center gap-1.5 rounded-full border border-rule-strong px-3 py-1.5 text-sm hover:border-ink sm:inline-flex"
             aria-label="לקרוא עם טיימר"
-            title="לקרוא עם טיימר ריכוז"
+           
           >
             <Icon name="timer" className="size-4" />
             <span className="sm:max-lg:hidden lg:max-xl:hidden">לקרוא עם טיימר</span>
-          </button>
+          </button></IconTip>
           <button
             type="button"
             onClick={togglePanel}
@@ -480,20 +482,19 @@ export function Conclusion({
           <ol className="mt-2 space-y-2 text-sm">
             {c.self_check.map((x, i) => (
               <li key={i}>
-                <details className="group rounded-lg border border-rule px-3 py-2">
-                  <summary className="cursor-pointer list-none">
+                <Disclosure className="rounded-lg border border-rule px-3 py-2" summary={<>
                     <span className="me-1 tabular-nums text-ink-soft">
                       {i + 1}.
                     </span>
                     <MathText text={x.q} />
-                    <span className="ms-2 text-xs text-ink-soft underline decoration-rule underline-offset-4 group-open:hidden">
+                    <span className="ms-2 text-xs text-ink-soft underline decoration-rule underline-offset-4 group-data-[state=open]:hidden">
                       תשובה
                     </span>
-                  </summary>
+                  </>}>
                   <p className="mt-2 border-t border-rule pt-2 leading-relaxed text-ink-soft">
                     <MathText text={x.a} />
                   </p>
-                </details>
+                </Disclosure>
               </li>
             ))}
           </ol>
@@ -732,14 +733,14 @@ export function useReaderView(key = "reader:view") {
 
 /** Fit (width / whole page) and zoom buttons for the reader's bar. */
 export function FitControls({ fit, zoom, onChange }: { fit: Fit; zoom: number; onChange: (p: { fit?: Fit; zoom?: number }) => void }) {
-  const seg = (on: boolean) => `rounded-full px-3 py-1.5 text-sm ${on ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`;
+  const fitClass = (on: boolean) => `rounded-full px-3 py-1.5 text-sm ${on ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`;
   return (
     <div className="flex shrink-0 items-center gap-2">
       <div className="flex rounded-full border border-rule p-0.5" role="group" aria-label="התאמת העמוד">
-        <button type="button" onClick={() => onChange({ fit: "width", zoom: 1 })} aria-pressed={fit === "width"} className={seg(fit === "width")}>
+        <button type="button" onClick={() => onChange({ fit: "width", zoom: 1 })} aria-pressed={fit === "width"} className={fitClass(fit === "width")}>
           לרוחב
         </button>
-        <button type="button" onClick={() => onChange({ fit: "page", zoom: 1 })} aria-pressed={fit === "page"} className={seg(fit === "page")}>
+        <button type="button" onClick={() => onChange({ fit: "page", zoom: 1 })} aria-pressed={fit === "page"} className={fitClass(fit === "page")}>
           עמוד שלם
         </button>
       </div>

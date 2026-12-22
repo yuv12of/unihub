@@ -1,4 +1,5 @@
 "use client";
+import { Disclosure } from "@/components/Disclosure";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Tex } from "@/components/Tex";
@@ -162,12 +163,11 @@ export function ReviewPanel({
           </div>
           <Tex src={c.comment} />
           {c.fix && (
-            <details className="mt-2 text-sm">
-              <summary className="cursor-pointer text-ink-soft">איך לתקן</summary>
+            <Disclosure chevron className="mt-2 text-sm" summaryClassName="text-ink-soft" summary={<>איך לתקן</>}>
               <div className="mt-2">
                 <Tex src={c.fix} />
               </div>
-            </details>
+            </Disclosure>
           )}
         </div>
       ))}

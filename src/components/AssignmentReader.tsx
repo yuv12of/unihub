@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -259,45 +260,45 @@ export function AssignmentReader({
           {docs.length > 1 && (
             <div className="hidden shrink-0 rounded-full border border-rule p-0.5 lg:flex" role="group" aria-label="מה לקרוא">
               {docs.map(([d, label]) => (
-                <button
-                  key={d}
+                <IconTip key={d} label={d === "book" ? "הספר של הקורס (B)" : "דף המטלה (B)"}><button
+                 
                   type="button"
                   onClick={() => pick(d)}
                   aria-pressed={doc === d}
-                  title={d === "book" ? "הספר של הקורס (B)" : "דף המטלה (B)"}
+                 
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${doc === d ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
                 >
                   <Icon name={d === "book" ? "book" : "pencil"} className="size-4" />
                   {label}
-                </button>
+                </button></IconTip>
               ))}
             </div>
           )}
           <div className="hidden sm:flex">
             <FitControls fit={view.fit} zoom={view.zoom} onChange={setView} />
           </div>
-          <button
+          <IconTip label="לעבוד על המטלה עם טיימר ריכוז"><button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: { course: course.code, assignment: assignment.n } }))}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rule-strong px-3 py-1.5 text-sm hover:border-ink"
             aria-label="לעבוד עם טיימר"
-            title="לעבוד על המטלה עם טיימר ריכוז"
+           
           >
             <Icon name="timer" className="size-4" />
             <span className="hidden 2xl:inline">לעבוד עם טיימר</span>
-          </button>
+          </button></IconTip>
           {tracked && (
-            <button
+            <IconTip label="מעקב, משפטים, רמזים ובדיקה"><button
               type="button"
               onClick={() => setView({ panel: !view.panel })}
               aria-pressed={view.panel}
               aria-label="כלים למטלה"
-              title="מעקב, משפטים, רמזים ובדיקה"
+             
               className="hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-soft hover:text-ink lg:inline-flex"
             >
               <Icon name="list" className="size-4" />
               <span className="hidden 2xl:inline">{view.panel ? "הסתרת הכלים" : "כלים"}</span>
-            </button>
+            </button></IconTip>
           )}
         </div>
         {phoneTabs && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure } from "@/components/Disclosure";
 import { MathText } from "@/components/MathText";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -244,10 +245,9 @@ function HeapDrillView({ seed, onFinish }: DrillProps) {
       <div className="mt-2">
         <ArrayRow values={d.start} />
       </div>
-      <details className="mt-2 text-sm text-ink-soft">
-        <summary className="cursor-pointer">כעץ</summary>
+      <Disclosure chevron className="mt-2 text-sm text-ink-soft" summary={<>כעץ</>}>
         <TreeSvg root={heapTree(d.start)} />
-      </details>
+      </Disclosure>
       <p className="mt-3 text-sm text-ink-soft">
         הפעולות לפי הסדר:{" "}
         <bdi dir="ltr" className="font-mono">

@@ -1,4 +1,5 @@
 "use client";
+import { IconTip } from "@/components/IconTip";
 import { duration } from "@/lib/time";
 
 import { useOptimistic, useState, useTransition } from "react";
@@ -271,7 +272,7 @@ function RoutineCard({
           return (
             <li key={d} className="text-center">
               <div className={`text-[11px] ${d === today ? "font-semibold text-ink" : "text-ink-soft"}`}>{DAY_LETTERS[i]}</div>
-              <button
+              <IconTip label={o?.start ? `\u2066${o.start}–${o.end}\u2069` : undefined}><button
                 type="button"
                 disabled={!can}
                 onClick={() =>
@@ -290,7 +291,7 @@ function RoutineCard({
                 }}
                 aria-pressed={isDone}
                 aria-label={`${DAY_LETTERS[i]}׳${o?.start ? ` ${o.start}` : ""}${isDone ? ", בוצע" : ""}`}
-                title={o?.start ? `\u2066${o.start}–${o.end}\u2069` : undefined}
+               
               >
                 {isDone ? <Icon name="check" className="size-5" /> : o?.start ? <span className="text-[11px] font-medium tabular-nums text-ink-soft">{o.start}</span> : ""}
                 {others.length > 0 && (
@@ -298,7 +299,7 @@ function RoutineCard({
                     <Icon name="users" className="size-2.5" />
                   </span>
                 )}
-              </button>
+              </button></IconTip>
             </li>
           );
         })}

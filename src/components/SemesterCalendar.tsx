@@ -1,4 +1,7 @@
 "use client";
+import { IconTip } from "@/components/IconTip";
+import { Toggle } from "@/components/ui/toggle";
+import { ChoiceChips } from "@/components/ui/choice-chips";
 import { durationShort } from "@/lib/time";
 import { CourseChip } from "@/components/CourseChip";
 
@@ -371,33 +374,24 @@ export function SemesterCalendar({
           >
             היום
           </button>
-          <button
-            type="button"
-            aria-pressed={showRoutines}
-            onClick={() => setShowRoutines((v) => !v)}
-            className="chip ms-auto"
+          <Toggle variant="chip"
+            pressed={showRoutines}
+            onPressedChange={() => setShowRoutines((v) => !v)}
+            className="ms-auto"
           >
             {showRoutines && <Icon name="check" className="size-4" />}
             שגרה
-          </button>
-          <div
-            className="seg"
-            role="tablist"
+          </Toggle>
+          <ChoiceChips
             aria-label="תצוגה"
-          >
-            {(["week", "month"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className="seg-item"
-              >
-                {v === "week" ? "שבוע" : "חודש"}
-              </button>
-            ))}
-          </div>
+            variant="seg"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "week", label: "שבוע" },
+              { value: "month", label: "חודש" },
+            ]}
+          />
         </div>
 
         {week && <WeekBalanceStrip b={week} />}
@@ -1468,15 +1462,15 @@ function DayPanel({
                 )}
                 {editable && it.meeting && it.eventId && (
                   <div className="mt-1.5 flex gap-2 text-xs">
-                    <button
+                    <IconTip label="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"><button
                       type="button"
                       onClick={() => onEdit(it)}
-                      title="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"
+                     
                       className="inline-flex items-center gap-1 rounded-full border border-rule px-2.5 py-1 hover:border-ink"
                     >
                       <Icon name="pencil" className="size-3" />
                       {it.meeting.original ? "שונה · עריכה" : "שינוי מועד"}
-                    </button>
+                    </button></IconTip>
                   </div>
                 )}
                 {editable && it.editable && it.eventId && (
@@ -2046,20 +2040,17 @@ function RoutineEditor({ item, onClose, onDone }: { item: CalItem; onClose: () =
           {r.moved ? " המופע הזה כבר שונה." : ""}
         </p>
 
-        <fieldset className="mt-4 flex rounded-lg border border-rule p-0.5 text-sm">
-          <legend className="sr-only">על מה השינוי חל</legend>
-          {(
-            [
-              ["once", "רק הפעם"],
-              ["all", "כל השגרה"],
-            ] as const
-          ).map(([v, l]) => (
-            <label key={v} className={`flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center ${scope === v ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}>
-              <input type="radio" name="scope" value={v} checked={scope === v} onChange={() => setScope(v)} className="sr-only" />
-              {l}
-            </label>
-          ))}
-        </fieldset>
+        <ChoiceChips
+          aria-label="על מה השינוי חל"
+          variant="seg"
+          className="mt-4 w-full [&>*]:flex-1"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "once", label: "רק הפעם" },
+            { value: "all", label: "כל השגרה" },
+          ]}
+        />
 
         <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 text-sm">
           <Icon name="calendar" className="size-4 text-ink-soft" />

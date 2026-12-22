@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
@@ -121,12 +122,12 @@ export function SessionToggle({
     );
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      <button
+      <IconTip label="טיימר ריכוז"><button
         type="button"
         onClick={() => setTimer(true)}
         className="grid size-9 place-items-center rounded-full border border-rule-strong text-ink-soft hover:border-ink hover:text-ink [@media(pointer:coarse)]:size-11"
         aria-label="טיימר ריכוז"
-        title="טיימר ריכוז"
+       
       >
         <svg
           width="14"
@@ -137,7 +138,7 @@ export function SessionToggle({
         >
           <path d="M7 4.5v15l12-7.5z" />
         </svg>
-      </button>
+      </button></IconTip>
       <button type="button" onClick={() => save("done")} className="btn">
         בוצע
       </button>
