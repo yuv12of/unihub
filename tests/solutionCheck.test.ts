@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atStake, cleanLooks, compareRounds, estimate, joinLooks, needSecondLook, readResults, weights, type Look, type PartResult, type Problem } from "@/lib/solutionCheck";
+import { atStake, cleanLooks, compareRounds, estimate, joinLooks, readResults, weights, type Look, type PartResult, type Problem } from "@/lib/solutionCheck";
 
 const P = (o: Partial<Problem> = {}): Problem => ({ page: 2, line: "x", kind: "gap", lost: 40, comment: "למה?", ...o });
 const L = (part: string, verdict: Look["verdict"], problems: Problem[] = []): Look => ({ part, verdict, printed: null, problems });
@@ -33,11 +33,24 @@ describe("joinLooks", () => {
     expect(j.found[0].sure).toBe(true);
   });
   it("a mistake only one look found is worth a look and costs nothing at best", () => {
-    for (const b of [L("1", "right"), L("1", "unclear"), undefined, L("1", "problem", [P({ page: 9, lost: 10 })])]) {
+    for (const b of [L("1", "right"), L("1", "unclear"), undefined]) {
       const j = join(L("1", "problem", [P({ lost: 40 })]), b);
       expect(j.results).toEqual([R("1", "look", 0, 40)]);
       expect(j.found[0].sure).toBe(false);
     }
+  });
+  it("a mistake the first look missed is worth a look too, whichever look found it", () => {
+    const j = join(L("1", "right"), L("1", "problem", [P({ lost: 30 })]));
+    expect(j.results).toEqual([R("1", "look", 0, 30)]);
+    expect(j.found).toEqual([{ ...P({ lost: 30 }), part: "1", sure: false }]);
+  });
+  it("two different mistakes in one part: both are shown, neither is certain", () => {
+    const j = join(L("1", "problem", [P({ page: 1, lost: 40 })]), L("1", "problem", [P({ page: 9, lost: 10 })]));
+    expect(j.results).toEqual([R("1", "look", 0, 40)]);
+    expect(j.found.map((f) => [f.page, f.sure])).toEqual([[1, false], [9, false]]);
+    const k = join(L("1", "problem", [P({ page: 1, lost: 40 })]), L("1", "problem", [P({ page: 1, lost: 30 }), P({ page: 9, lost: 10 })]));
+    expect(k.results).toEqual([R("1", "problem", 40, 40)]);
+    expect(k.found.map((f) => [f.page, f.sure])).toEqual([[1, true], [9, false]]);
   });
   it("an unanswered part needs both looks to agree", () => {
     expect(join(L("1", "missing"), L("1", "missing")).results).toEqual([R("1", "missing", 100, 100)]);
@@ -48,9 +61,6 @@ describe("joinLooks", () => {
     expect(join(null).results).toEqual([R("1", "unclear", 0, 100)]);
     expect(join(null, L("1", "right")).results).toEqual([R("1", "right")]);
     expect(join(null, L("1", "problem", [P()])).results[0].state).toBe("look");
-  });
-  it("only some parts get a second look", () => {
-    expect(needSecondLook(["1", "2", "3", "4", "5"], [L("1", "right"), L("2", "problem", [P()]), L("3", "missing"), L("4", "unclear")])).toEqual(["2", "3", "5"]);
   });
 });
 

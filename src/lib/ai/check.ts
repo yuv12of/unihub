@@ -4,13 +4,12 @@ import { BadAnswer, type Ask, type Claude } from "@/lib/ai/client";
 import { BadDocx, docxContent, type DocxContent } from "@/lib/docxText";
 import { GUARD_MODEL, MODELS } from "@/lib/ai/models";
 import { Unreadable, type Handler } from "@/lib/ai/run";
-import { cleanLooks, joinLooks, needSecondLook, readSheetParts, type Look, type PartResult, type ProblemKind, type SheetPoints } from "@/lib/solutionCheck";
+import { cleanLooks, joinLooks, readSheetParts, type Look, type PartResult, type ProblemKind, type SheetPoints } from "@/lib/solutionCheck";
 import type { ReviewTag } from "@/lib/studyTools";
 
 /**
- * Solution check for an assignment I haven't submitted: every part is judged from the question sheet
- * and my solution, whatever would cost points is judged a second time by a call that isn't told
- * about the first verdict, and no comment that gives the correction away is ever saved.
+ * Solution check for an assignment I haven't submitted: every part is worked out and judged twice from
+ * the question sheet and my solution, by calls that don't know about each other, and no comment that gives the correction away is ever saved.
  * The scheduled version (docs/scheduled-tasks.md) writes the same rows.
  */
 export interface CheckDraft {
@@ -74,7 +73,16 @@ You don't have the course's numbered list of theorems: never say that a theorem 
 A solution from a Word file was turned into text by a program: numbers in square brackets at the start of a line are paragraph numbers, equations are written as plain-text math, "|" separates table cells, and [תמונה 3] marks where a picture stands, with the picture right after it. Never report the way this text is laid out or written as a problem. When something the answer depends on is marked as a picture that can't be read, the part is "unclear".
 
 points: the points printed on the sheet for this very part. 0 when only the whole question has points, or none are printed.
+work: write this before you decide, and decide only from it. It is never shown to the student.
+(1) Your own solution of the part: the result, and the steps, conditions and cases a full-marks answer needs.
+(2) The student's answer, step by step as written: after each step, does it follow, is the computation right (redo it), is a claim justified, is a condition checked.
+(3) What from (1) has no counterpart in (2).
+Calling a part "right" because it looks reasonable is the most common way to miss a mistake. Say "right" only after every step in (2) held and (3) is empty. Keep it compact: formulas and short phrases.
+
 Return every part you were asked about exactly once, with the key you were given. For "right", "missing" and "unclear", problems is empty.`;
+
+/** The second look reads the same solution as a different grader would, so the two don't miss the same things. */
+const STRICT = "Read this as the strict grader who decides where points come off. For every part ask: is each condition of each theorem checked, is every case handled, is every claim explained, is every computation right when you redo it, is everything the question asks for answered? Still report only what a fair grader would really take points off for.\n";
 
 const SCHEMA = {
   type: "object",
@@ -86,10 +94,12 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["part", "points", "verdict", "problems"],
+        // the working comes first on purpose: the verdict is written after it
+        required: ["part", "points", "work", "verdict", "problems"],
         properties: {
           part: { type: "string" },
           points: { type: "number" },
+          work: { type: "string" },
           verdict: { type: "string", enum: ["right", "problem", "missing", "unclear"] },
           problems: {
             type: "array",
@@ -183,8 +193,8 @@ export function makeCheckHandler(store: CheckStore): Handler {
     const draft: CheckDraft = { first: [...job.draft.first], second: [...job.draft.second] };
     const word = "word" in solution;
     // the same system, schema and effort in every call, or the cached PDFs aren't found
-    const call = async (parts: string[]): Promise<Look[]> => {
-      const text = parts.length ? `Check exactly these parts: ${JSON.stringify(parts)}. Use these keys as they are.` : `Check every part of the sheet. Keys: the question number, then the part's Hebrew letter, then a sub-part number in parentheses: "1", "2א", "3ב(1)".`;
+    const call = async (parts: string[], strict: boolean): Promise<Look[]> => {
+      const text = (strict ? STRICT : "") + (parts.length ? `Check exactly these parts: ${JSON.stringify(parts)}. Use these keys as they are.` : `Check every part of the sheet. Keys: the question number, then the part's Hebrew letter, then a sub-part number in parentheses: "1", "2א", "3ב(1)".`);
       const q: Ask = { model: MODELS.check, system: RULES, ...("pdf" in solution ? { pdfUrls: [job.sheetUrl!, solution.pdf] } : { pdfUrls: [job.sheetUrl!], parts: solution.word.blocks }), text, schema: SCHEMA, maxTokens: 20_000, effort: "high" };
       const looks = cleanLooks((await ask(q)).data, parts);
       // one group that came back empty is asked about again in the second look
@@ -196,10 +206,10 @@ export function makeCheckHandler(store: CheckStore): Handler {
     const round = async (into: Look[], groups: string[][], together: boolean) => {
       const [lead, ...rest] = together ? [null, ...groups] : groups;
       if (lead) {
-        into.push(...(await call(lead)));
+        into.push(...(await call(lead, false)));
         await store.saveDraft(job, draft);
       }
-      const all = await Promise.allSettled(rest.map(async (g) => into.push(...(await call(g!)))));
+      const all = await Promise.allSettled(rest.map(async (g) => into.push(...(await call(g!, together)))));
       const bad = all.find((r) => r.status === "rejected");
       if (all.some((r) => r.status === "fulfilled")) await store.saveDraft(job, draft);
       if (bad) throw (bad as PromiseRejectedResult).reason;
@@ -209,12 +219,12 @@ export function makeCheckHandler(store: CheckStore): Handler {
     const left = parts.filter((p) => !seen(draft.first).has(p));
     // no list of parts (a scanned sheet): one call lists and checks them all
     if (parts.length ? !draft.first.length || (left.length > 0 && !draft.second.length) : !draft.first.length) await round(draft.first, batches(left), false);
-    const again = needSecondLook(parts, draft.first).filter((p) => !seen(draft.second).has(p));
+    const again = [...new Set([...parts, ...seen(draft.first)])].filter((p) => !seen(draft.second).has(p));
     if (again.length)
       try {
         await round(draft.second, batches(again), true);
       } catch (e) {
-        // a useless answer won't get better by paying for it again: those parts stay "worth a look"
+        // a useless answer won't get better by paying for it again: what the first look found stays "worth a look"
         if (!(e instanceof BadAnswer)) throw e;
       }
 

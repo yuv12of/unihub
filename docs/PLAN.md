@@ -186,10 +186,11 @@ SPLIT VIEW (22.12, branch split-view): the assignment screen has a third view, "
 - Signed links last an hour: switching views after 50 minutes gets new ones first.
 
 SOLUTION CHECK (22.12, study desk part 2, migration 0052): the "בדיקה" tab gives a grade range, a fix list and the state of every part within minutes.
-- lib/solutionCheck.ts is all the arithmetic (joining two looks, weights, range, rounds) and has the tests. lib/ai/check.ts makes the calls: the first look at every part (Opus 5.6, at most 4 calls; the PDFs are cached after the first), a second look at whatever would cost points, without being told why, then Haiku stops comments that give the fix away (PLAIN is shown instead).
+- lib/solutionCheck.ts is all the arithmetic (joining two looks, weights, range, rounds) and has the tests. lib/ai/check.ts makes the calls: two separate looks at every part (Opus 5.6, at most 4 calls each; the PDFs are cached after the first call), the second as a strict grader, then Haiku stops comments that give the fix away (PLAIN is shown instead).
 - A mistake counts only when both looks found it; otherwise "כדאי לבדוק", which only widens the range. The grade isn't stored: it is worked out from proof_reviews.result and sheet_parts.
 - proof_reviews.draft keeps what was already paid for when a run is cut; the next run goes on from there.
 - Not measured yet against real grades: the tab says "ניסיוני". The bar is in claude/STUDY-DESK-DESIGN.md. The real grade shows beside the range when it's entered.
 - Word (docx) is read by lib/docxText.ts in the site itself: numbered paragraphs, automatic list numbers, equations as text, tables, footnotes, pictures in place. Checked against LibreOffice. What can't be read (drawn shapes, WMF equations) is marked, and the checker answers "unclear" there. Old .doc is refused.
 - "לבדוק את מה שהגשתי" takes the file saved as my submission (kind answer) and copies it first, because the check deletes its older files.
 - Not built: the iPad Shortcut for assignments, "ללמד אותי את זה" (needs the tutor), checking cited theorem numbers.
+- First real result (22.12, 20109 ממ"ן 01, real grade 90): 13 of 13 "right", 94–100, in 28 seconds and $0.17. The verdicts were given without working anything out (37 to 700 output tokens a part group), and only problems got a second look. Since then each part's working ("work") is written before the verdict and never stored, and right parts get the second look too.
