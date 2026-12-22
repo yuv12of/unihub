@@ -191,4 +191,5 @@ SOLUTION CHECK (22.12, study desk part 2, migration 0052): the "בדיקה" tab 
 - proof_reviews.draft keeps what was already paid for when a run is cut; the next run goes on from there.
 - Not measured yet against real grades: the tab says "ניסיוני". The bar is in claude/STUDY-DESK-DESIGN.md. The real grade shows beside the range when it's entered.
 - Word (docx) is read by lib/docxText.ts in the site itself: numbered paragraphs, automatic list numbers, equations as text, tables, footnotes, pictures in place. Checked against LibreOffice. What can't be read (drawn shapes, WMF equations) is marked, and the checker answers "unclear" there. Old .doc is refused.
+- "לבדוק את מה שהגשתי" takes the file saved as my submission (kind answer) and copies it first, because the check deletes its older files.
 - Not built: the iPad Shortcut for assignments, "ללמד אותי את זה" (needs the tutor), checking cited theorem numbers.

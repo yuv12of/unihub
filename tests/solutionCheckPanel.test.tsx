@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProofReviewState } from "@/app/studyToolActions";
 
-const api = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/app/act", () => ({ getProofReview: api.get, assignmentUploadUrl: vi.fn(), requestProofReview: vi.fn(), setReviewCommentResolved: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), ask: vi.fn() }));
+vi.mock("@/app/act", () => ({ getProofReview: api.get, assignmentUploadUrl: vi.fn(), requestProofReview: api.ask, setReviewCommentResolved: vi.fn() }));
 import { ProofReviewPanel } from "@/components/SolutionCheck";
 
 const comment = (o: object) => ({ id: "c", part: "1", page: 2, line: "x = 1", tag: "gap", comment: "למה?", resolved: false, lost: 40, sure: true, ...o });
 const state = (o: Partial<ProofReviewState>, review: object = {}): ProofReviewState => ({
-  available: true, note: null, ai: null, score: null,
+  available: true, note: null, ai: null, score: null, submitted: null,
   review: { id: "r", file: "sol.pdf", status: "pending", requestedAt: "2026-12-22T10:00:00Z", doneAt: null, summary: null, error: null, stale: false, comments: [], ...review } as ProofReviewState["review"], ...o,
 });
 const post = vi.fn(async () => new Response("{}"));
@@ -61,6 +61,21 @@ describe("the check tab", () => {
     expect(at("קטנה")).toBeLessThan(at("ספק"));
     expect(screen.getByText("כ־8 נק׳")).toBeTruthy();
     expect(screen.getByText("עד 15 נק׳")).toBeTruthy();
+  });
+  it("checks the file I submitted in one tap, and only a kind it can read", async () => {
+    const none = { ...state({ submitted: { name: "ממן 4.docx", ok: true } }), review: null };
+    api.get.mockResolvedValue(none);
+    api.ask.mockResolvedValue(state({ ai: { when: "morning", requestId: "q1", resume: false } }));
+    await show();
+    expect(api.ask).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "לבדוק את מה שהגשתי" })));
+    expect(api.ask).toHaveBeenCalledWith("20109", "05", null);
+    expect(screen.getByText(/תחכה כאן עד הבוקר/)).toBeTruthy();
+    cleanup();
+    api.get.mockResolvedValue({ ...none, submitted: { name: "Submission.zip", ok: false } });
+    await show();
+    expect(screen.queryByRole("button", { name: "לבדוק את מה שהגשתי" })).toBeNull();
+    expect(screen.getByText("Submission.zip")).toBeTruthy();
   });
   it("a check that has to wait says until when, and calls nothing", async () => {
     api.get.mockResolvedValue(state({ ai: { when: "morning", requestId: "q1", resume: false } }));

@@ -9,7 +9,7 @@
 import { action, must } from "@/app/guard";
 import { adminClient } from "@/lib/supabase/admin";
 import { BUCKET, WEEK, sheetForTask } from "@/lib/sheetLink";
-import { semesterSlug } from "@/lib/assignmentFiles";
+import { answerFor, semesterSlug } from "@/lib/assignmentFiles";
 import { chapterUrl, getBooks } from "@/lib/books";
 import { readingByCourse } from "@/lib/books";
 import { NUMBER_LIKE, isStatementList, parseStatements, type Statement } from "@/lib/statements";
@@ -23,7 +23,7 @@ import type { QStatus } from "@/lib/tracker";
 import { getCourses } from "@/lib/userdata";
 import { CURRENT_SEMESTER, addDays, daysBetween, formatHebrewDate, semester, todayInIsrael, typeLabel } from "@/lib/semester";
 import { gate, nextRun, whenFor, type When } from "@/lib/ai/policy";
-import { compareRounds, estimate, readResults, readSheetParts, weights, type Estimate, type PartResult, type Rounds, type SheetPoints } from "@/lib/solutionCheck";
+import { CHECKABLE, compareRounds, estimate, readResults, readSheetParts, weights, type Estimate, type PartResult, type Rounds, type SheetPoints } from "@/lib/solutionCheck";
 import { adminStore } from "@/lib/ai/run";
 import { israelNow } from "@/lib/privateFeed";
 import type { ActionCtx, Failed } from "@/app/guard";
@@ -342,15 +342,26 @@ export interface ProofReviewState {
   review: ProofReview | null;
   /** a check that is waiting or running: when it will be answered, and the request for /api/ai/run */
   ai: { when: When; requestId: string; resume: boolean } | null;
+  /** the file I saved as my submission; `ok`: it's a kind the check can read */
+  submitted: { name: string; ok: boolean } | null;
   /** the grade range and the parts behind it, when the last check has them */
   score: { estimate: Estimate | null; parts: (PartResult & { weight: number })[]; before: Estimate | null; rounds: Rounds | null; grade: number | null } | null;
 }
 
 const TAG_SET = new Set<ReviewTag>(TAGS);
 
+/** The latest file I saved as what I submitted. */
+async function submittedFile(supabase: Sb, userId: string, code: string, n: string): Promise<{ name: string; path: string } | null> {
+  const { data } = await supabase.from("assignment_files").select("n, kind, name, path").match({ user_id: userId, course_code: code, semester: semester.semester, n, kind: "answer" }).not("path", "is", null).order("created_at");
+  const f = answerFor((data ?? []) as { n: string; kind: "answer"; name: string; path: string }[], n);
+  return f && { name: f.name, path: f.path };
+}
+
 async function reviewState(supabase: Sb, userId: string, isAdmin: boolean, code: string, n: string): Promise<ProofReviewState> {
   const note = await solutionNote(supabase, userId, code, n);
   const shown = note ? { name: note.name.replace(/\.pdf$/i, ""), url: note.url, modified: note.modified_at } : null;
+  const answer = await submittedFile(supabase, userId, code, n);
+  const submitted = answer && { name: answer.name, ok: CHECKABLE.test(answer.path) };
   const { data: row, error } = await supabase
     .from("proof_reviews")
     .select("id, status, summary, error, requested_at, done_at, note_modified_at, solution_name, sheet_parts, result, draft")
@@ -359,10 +370,10 @@ async function reviewState(supabase: Sb, userId: string, isAdmin: boolean, code:
     .limit(1)
     .maybeSingle();
   if (error) {
-    if (missing(error.message)) return { available: isAdmin, note: shown, review: null, ai: null, score: null };
+    if (missing(error.message)) return { available: isAdmin, note: shown, review: null, ai: null, score: null, submitted };
     throw new Error(error.message);
   }
-  if (!row) return { available: isAdmin, note: shown, review: null, ai: null, score: null };
+  if (!row) return { available: isAdmin, note: shown, review: null, ai: null, score: null, submitted };
   const asked = row.status === "pending" ? await checkRequest(supabase, userId, code, n, !!row.draft) : null;
   const { data: rows } = await supabase.from("proof_review_comments").select("id, part, page, line, tag, comment, resolved, lost, sure").eq("review_id", row.id).order("position");
   const comments: ReviewComment[] = (rows ?? [])
@@ -383,6 +394,7 @@ async function reviewState(supabase: Sb, userId: string, isAdmin: boolean, code:
       stale: !!note?.modified_at && !!read && new Date(note.modified_at).getTime() > read,
       comments,
     },
+    submitted,
     ai: asked?.ai ?? null,
     score: row.status === "done" ? await scoreOf(supabase, userId, code, n, row) : null,
   };
@@ -441,16 +453,27 @@ export async function getProofReview(code: string, n: string): Promise<ProofRevi
  * Queues a review of the PDF I just uploaded (exported from Notability; `file.path` is where the
  * signed upload put it, in my folder of the course). One waiting request per assignment: asking
  * again replaces its file. Earlier copies of this assignment's solution are removed from storage.
+ * Without a file it takes the one I saved as my submission.
  */
-export async function requestProofReview(code: string, n: string, file: { path: string; name: string }): Promise<ProofReviewState | Failed> {
+export async function requestProofReview(code: string, n: string, file: { path: string; name: string } | null): Promise<ProofReviewState | Failed> {
   return action("requestProofReview", async ({ supabase, userId, isAdmin }) => {
     if (!CODE.test(code) || !N.test(n)) throw new Error("מטלה לא תקינה");
     if (!isAdmin) throw new Error("בדיקת פתרונות זמינה כרגע רק בחשבון הראשי");
-    const path = String(file?.path ?? "");
-    if (!path.startsWith(`${userId}/${code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) throw new Error("נתיב לא תקין");
-    if (!/\.(pdf|docx)$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF או Word (docx)");
+    const folder = `${userId}/${code}/${semesterSlug(semester.semester)}/`;
+    const source = file ?? (await submittedFile(supabase, userId, code, n));
+    if (!source) throw new Error("לא שמור כאן קובץ שהגשת למטלה הזו");
+    let path = String(source.path ?? "");
+    if (!path.startsWith(folder) || path.includes("..")) throw new Error("נתיב לא תקין");
+    if (!CHECKABLE.test(path)) throw new Error("אפשר לבדוק קובץ PDF או Word (docx)");
     const admin = adminClient();
     if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
+    if (!file) {
+      // a copy of its own: the check deletes its older files, and my submission must stay
+      const copy = `${folder}${Date.now().toString(36)}-check${path.match(CHECKABLE)![0].toLowerCase()}`;
+      const { error } = await admin.storage.from(BUCKET).copy(path, copy);
+      if (error) throw new Error("לא הצלחתי לפתוח את הקובץ שהגשת. נסו להעלות אותו כאן.");
+      path = copy;
+    }
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };
     const { data: before, error } = await supabase.from("proof_reviews").select("id, status, solution_path").match(key);
     if (error) throw new Error(missing(error.message) ? NOT_READY : error.message);
@@ -463,7 +486,7 @@ export async function requestProofReview(code: string, n: string, file: { path: 
     const sheet_parts: SheetPoints[] = check?.questions.flatMap((q) => q.items.map((i) => ({ part: i.key, points: q.points }))) ?? [];
     const row = {
       solution_path: path,
-      solution_name: String(file.name ?? "").trim().slice(0, 200) || "פתרון",
+      solution_name: String(source.name ?? "").trim().slice(0, 200) || "פתרון",
       solution_url: signed.signedUrl,
       note_id: note?.id ?? null,
       note_modified_at: note?.modified_at ?? null,

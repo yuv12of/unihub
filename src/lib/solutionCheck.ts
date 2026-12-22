@@ -4,6 +4,9 @@
  */
 import { PART, comparePart, splitPart } from "@/lib/studyTools";
 
+/** What the check can read. Old .doc files, archives and photos aren't. */
+export const CHECKABLE = /\.(pdf|docx)$/i;
+
 export type ProblemKind = "wrong" | "gap" | "citation" | "slip" | "notation";
 export interface Problem {
   page: number | null;
