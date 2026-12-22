@@ -233,3 +233,9 @@ export const getMistakeLog = w(Checked.getMistakeLog);
 
 import * as Opal from "@/app/opalActions";
 export const saveOpalSync = w(Opal.saveOpalSync);
+
+import * as Ai from "@/app/aiActions";
+export const getAiUsage = w(Ai.getAiUsage);
+export const saveAiSettings = w(Ai.saveAiSettings);
+export const liftToday = w(Ai.liftToday);
+export const retryAi = w(Ai.retryAi);

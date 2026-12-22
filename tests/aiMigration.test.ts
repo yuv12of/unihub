@@ -49,3 +49,19 @@ describe("0051_ai_requests.sql", () => {
     }
   });
 });
+
+describe("the scheduled fallback matches the request list", () => {
+  const doc = readFileSync(new URL("../docs/scheduled-tasks.md", import.meta.url), "utf8");
+  const section = doc.slice(doc.indexOf("## AI request list"));
+  it("claims and finishes through the same functions, whatever the semester", () => {
+    expect(doc).toContain("## AI request list");
+    expect(section).toContain("ai_claim(");
+    expect(section).toContain("'scheduled'");
+    expect(section).toContain("ai_finish(");
+    expect(section).toContain("current_semester()");
+    expect(section).toContain("CRON_TZ=Asia/Jerusalem 10 13 * * *");
+    const prompts = section.match(/```\n[\s\S]*?```/g)?.join("\n") ?? "";
+    expect(prompts).toContain("ai_claim(");
+    expect(prompts).not.toContain("2027א");
+  });
+});
