@@ -5,6 +5,7 @@
  * as rows that open in place, then the submitted / waived / past ones folded away. Everything about
  * an assignment lives in its card: parts, pace, material, sheet, links, submitted file, grade.
  */
+import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { OPAL_STATUS_LABEL } from "@/lib/opal";
 import { useRouter } from "next/navigation";
@@ -96,13 +97,12 @@ export function AssignmentBoard({
         ))}
       </ul>
       {rest.length > 0 && (
-        <details className="panel group">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+        <Disclosure className="panel" summaryClassName="flex min-h-12 items-center justify-between gap-3 px-5 py-3" summary={<>
             <span className="font-medium">
               הוגשו, ויתורים ומועדים שעברו <span className="text-sm font-normal text-ink-soft tabular-nums">({rest.length})</span>
             </span>
-            <Icon name="chevronDown" className="size-4 text-ink-soft transition-transform group-open:rotate-180" />
-          </summary>
+            <Icon name="chevronDown" className="size-4 text-ink-soft transition-transform group-data-[state=open]:rotate-180" />
+          </>}>
           <ul className="divide-y divide-rule border-t border-rule">
             {rest.map((c) => (
               <li key={c.n}>
@@ -110,7 +110,7 @@ export function AssignmentBoard({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </div>
   );
@@ -365,16 +365,15 @@ function Card({
           )}
 
           {card.type === "file" && card.state && (
-            <details className="group rounded-xl bg-bg">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <Disclosure className="rounded-xl bg-bg" summaryClassName="flex min-h-11 items-center justify-between gap-2 px-3 text-sm font-semibold" summary={<>
                 בדיקה לפני הגשה
-                <Icon name="chevronDown" className="size-4 text-ink-soft transition-transform group-open:rotate-180" />
-              </summary>
+                <Icon name="chevronDown" className="size-4 text-ink-soft transition-transform group-data-[state=open]:rotate-180" />
+              </>}>
               <div className="space-y-4 px-3 pb-3">
                 <SolutionChecks data={card.state} />
                 <SubmitChecklist checks={a.checks} color={color} editable={editable} pending={a.pending} partsAuto={total > 0} onToggle={a.toggleChecks} />
               </div>
-            </details>
+            </Disclosure>
           )}
         </div>
       )}

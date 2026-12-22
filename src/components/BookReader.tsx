@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -480,20 +481,19 @@ export function Conclusion({
           <ol className="mt-2 space-y-2 text-sm">
             {c.self_check.map((x, i) => (
               <li key={i}>
-                <details className="group rounded-lg border border-rule px-3 py-2">
-                  <summary className="cursor-pointer list-none">
+                <Disclosure className="rounded-lg border border-rule px-3 py-2" summary={<>
                     <span className="me-1 tabular-nums text-ink-soft">
                       {i + 1}.
                     </span>
                     <MathText text={x.q} />
-                    <span className="ms-2 text-xs text-ink-soft underline decoration-rule underline-offset-4 group-open:hidden">
+                    <span className="ms-2 text-xs text-ink-soft underline decoration-rule underline-offset-4 group-data-[state=open]:hidden">
                       תשובה
                     </span>
-                  </summary>
+                  </>}>
                   <p className="mt-2 border-t border-rule pt-2 leading-relaxed text-ink-soft">
                     <MathText text={x.a} />
                   </p>
-                </details>
+                </Disclosure>
               </li>
             ))}
           </ol>

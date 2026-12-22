@@ -1,4 +1,5 @@
 import { range } from "@/lib/time";
+import { Disclosure } from "@/components/Disclosure";
 import { duration } from "@/lib/time";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -712,12 +713,11 @@ function ExamCard({ exam, run, today, code, hasRows }: { exam: Exam | null; run:
         <p className="mt-2 text-sm leading-relaxed">
           {hasRows ? "מועד הבחינה שבחרת כבר עבר." : "מועדי הבחינות עוד לא פורסמו."} הסמסטר נגמר ב־<b>{formatHebrewDate(end, { day: "numeric", month: "numeric" })}</b> ({relDays(daysBetween(today, end))}), והבחינות אחריו.
         </p>
-        <details className="mt-3 text-sm">
-          <summary className="cursor-pointer underline decoration-rule underline-offset-4">להזנת המועדים כשיתפרסמו</summary>
+        <Disclosure className="mt-3 text-sm" summaryClassName="underline decoration-rule underline-offset-4" summary={<>להזנת המועדים כשיתפרסמו</>}>
           <div className="mt-3">
             <ExamDates code={code} exams={[]} editable={supabaseEnabled} />
           </div>
-        </details>
+        </Disclosure>
       </section>
     );
   }

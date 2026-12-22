@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { resetFeed, resetIngestToken, saveExams, saveJewish, savePrefs } from "@/app/actions";
@@ -387,15 +388,14 @@ async function Settings() {
                           </li>
                         </ol>
                       </div>
-                      <details className="group">
-                        <summary className="summary-clean flex min-h-10 items-center gap-2 text-sm font-medium">
+                      <Disclosure summaryClassName="flex min-h-10 items-center gap-2 text-sm font-medium" summary={<>
                           הקוד להדבקה
                           <Chevron />
-                        </summary>
+                        </>}>
                         <div className="mt-2">
                           <CopyField value={mailScript(origin, ingest)} multiline />
                         </div>
-                      </details>
+                      </Disclosure>
                       <ActionForm action={resetIngestToken}>
                         <button className="text-sm text-ink-soft underline underline-offset-4 decoration-rule hover:text-ink">
                           יצירת מפתח חדש (הסקריפט הקיים יפסיק לעבוד עד שתדביקו קוד חדש)

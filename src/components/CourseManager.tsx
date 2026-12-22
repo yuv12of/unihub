@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure } from "@/components/Disclosure";
 import { Chevron } from "@/components/Icon";
 import { useState, useTransition } from "react";
 import { addCourse, removeCourse, updateCourseLook } from "@/app/act";
@@ -52,11 +53,10 @@ export function CourseLook({ code, short, color }: { code: string; short: string
   const [pending, start] = useTransition();
   const [name, setName] = useState(short);
   return (
-    <details className="group mt-3">
-      <summary className="summary-clean flex min-h-10 items-center gap-2 text-ink">
+    <Disclosure className="mt-3" summaryClassName="flex min-h-10 items-center gap-2 text-ink" summary={<>
         שם קצר וצבע
         <Chevron />
-      </summary>
+      </>}>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <input
           value={name}
@@ -90,7 +90,7 @@ export function CourseLook({ code, short, color }: { code: string; short: string
           הסרת הקורס
         </button>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

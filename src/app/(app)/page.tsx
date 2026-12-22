@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { sleepInFor } from "@/lib/sleepIn";
 import { SleepInCard } from "@/components/SleepInCard";
 import Link from "next/link";
@@ -383,11 +384,10 @@ async function Today() {
             </p>
           )}
           {week.length > 0 && (
-            <details className={`group ${dayRows.length > 0 || !upNext ? "border-t border-rule" : ""}`}>
-              <summary className="summary-clean flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm text-ink-soft hover:text-ink sm:px-5">
+            <Disclosure className={`group ${dayRows.length > 0 || !upNext ? "border-t border-rule" : ""}`} summaryClassName="flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm text-ink-soft hover:text-ink sm:px-5" summary={<>
                 <span className="flex-1">שאר השבוע ({weekRest === 1 ? "מפגש אחד" : `${weekRest} מפגשים`})</span>
                 <Chevron />
-              </summary>
+              </>}>
               <ul className="divide-y divide-rule border-t border-rule">
                 {week.map(([day, list]) => (
                   <li key={day} className="flex gap-4 px-4 py-3 sm:px-5">
@@ -406,22 +406,21 @@ async function Today() {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
         </div>
         )}
 
         {plan.warnings.length > 0 && (
-          <details className="group text-sm">
-            <summary className="summary-clean flex min-h-10 items-center gap-2">
+          <Disclosure className="text-sm" summaryClassName="flex min-h-10 items-center gap-2" summary={<>
               <Icon name="alert" className="size-4 text-ink-soft" />
               <span className="hl">
                 חסרות {duration(plan.warnings.reduce((n, w) => n + w.missingMinutes, 0))} לימוד לפני {plan.warnings.length}{" "}
                 {plan.warnings.length === 1 ? "מטלה" : "מטלות"}
               </span>
-              <span className="text-ink-soft group-open:hidden">פירוט</span>
+              <span className="text-ink-soft group-data-[state=open]:hidden">פירוט</span>
               <Chevron className="size-4" />
-            </summary>
+            </>}>
             <ul className="mt-2 space-y-1 ps-7 text-ink-soft">
               {plan.warnings.map((w) => {
                 const c = courses.find((x) => x.code === w.courseCode);
@@ -450,7 +449,7 @@ async function Today() {
             <Link href="/settings#study" className="btn-ghost mt-1 ms-5">
               הוספת זמני לימוד
             </Link>
-          </details>
+          </Disclosure>
         )}
 
         {courses.length > 0 && (
@@ -482,13 +481,12 @@ async function Today() {
                 empty={next ? <>אין הגשות בשבועיים הקרובים. זמן טוב להתקדם בחומר.</> : <>כל המטלות של הסמסטר מאחוריך.</>}
               />
               {later.length > 0 && (
-                <details className="group border-t border-rule">
-                  <summary className="summary-clean flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm text-ink-soft hover:text-ink sm:px-5">
+                <Disclosure className="border-t border-rule" summaryClassName="flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm text-ink-soft hover:text-ink sm:px-5" summary={<>
                     <span className="flex-1">
                       אחר כך: {later.length} הגשות, הבאה ב־{formatHebrewDate(later[0].due, { day: "numeric", month: "numeric" })}
                     </span>
                     <Chevron />
-                  </summary>
+                  </>}>
                   <div className="border-t border-rule">
                     <DeadlineList rows={later.map(toRow)} editable={supabaseEnabled} empty={null} />
                     <Link href="/semester" className="btn-ghost mx-2 mb-2">
@@ -496,7 +494,7 @@ async function Today() {
                       <Chevron dir="forward" />
                     </Link>
                   </div>
-                </details>
+                </Disclosure>
               )}
             </div>
           </div>

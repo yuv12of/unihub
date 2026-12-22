@@ -594,6 +594,7 @@ body {
   .summary-clean { list-style: none; cursor: pointer; }
   .summary-clean::-webkit-details-marker { display: none; }
   details[open] > summary .chev-rot { transform: rotate(180deg); }
+  [data-slot=collapsible][data-state=open] > [data-slot=collapsible-trigger] .chev-rot { transform: rotate(180deg); }
 }
 
 /* Touch screens: controls get a 44px hit area. */
