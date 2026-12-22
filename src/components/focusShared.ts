@@ -17,8 +17,10 @@ export interface FocusRequest {
 }
 
 /** Whether the window is at least `px` wide, following resizes. */
-export function useMinWidth(px: number) {
-  const q = `(min-width: ${px}px)`;
+export const useMinWidth = (px: number) => useMedia(`(min-width: ${px}px)`);
+
+/** Whether a media query holds, following changes. */
+export function useMedia(q: string) {
   return useSyncExternalStore(
     (change) => {
       const m = window.matchMedia(q);

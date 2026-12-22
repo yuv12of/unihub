@@ -4,7 +4,7 @@ import { IconTip } from "@/components/IconTip";
 import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
@@ -859,6 +859,7 @@ export function Pages({
         const vp = first.getViewport({ scale: 1 });
         setRatio(vp.height / vp.width);
         setDoc(d);
+        setErr(null); // a new link after one that ran out
         onPagesRef.current?.(d.numPages);
       } catch {
         if (!cancelled) setErr("לא הצלחתי לטעון את הפרק.");
@@ -974,11 +975,13 @@ export function Pages({
 
   // Jumping to a page, and opening at the remembered one.
   useEffect(() => {
-    jumpRef.current = (p: number) =>
-      slots.current[
-        Math.max(0, Math.min((doc?.numPages ?? 1) - 1, p - 1))
-      ]?.scrollIntoView({ block: "start" });
-  }, [doc, jumpRef]);
+    jumpRef.current = (p: number) => {
+      const slot = slots.current[Math.max(0, Math.min((doc?.numPages ?? 1) - 1, p - 1))];
+      // in a box of its own, only the box scrolls: scrollIntoView would move the page around it too
+      if (slot && scrollRoot) scrollRoot.scrollBy({ top: slot.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - (topOffset || 8), behavior: "instant" });
+      else slot?.scrollIntoView({ block: "start" });
+    };
+  }, [doc, jumpRef, scrollRoot, topOffset]);
   const opened = useRef(false);
   useEffect(() => {
     if (doc && width && !opened.current) {
@@ -992,12 +995,22 @@ export function Pages({
   useEffect(() => {
     reading.current = current;
   }, [current]);
-  const lastWidth = useRef(0);
+  const at = useRef(0);
   useEffect(() => {
+    if (!scrollRoot) return;
+    const keep = () => void (at.current = scrollRoot.scrollTop / Math.max(1, scrollRoot.scrollHeight));
+    scrollRoot.addEventListener("scroll", keep, { passive: true });
+    return () => scrollRoot.removeEventListener("scroll", keep);
+  }, [scrollRoot]);
+  const lastWidth = useRef(0);
+  useLayoutEffect(() => {
     const was = lastWidth.current;
     lastWidth.current = pageWidth;
-    if (opened.current && was && pageWidth && was !== pageWidth) requestAnimationFrame(() => jumpRef.current(reading.current));
-  }, [pageWidth, jumpRef]);
+    if (!opened.current || !was || !pageWidth || was === pageWidth) return;
+    // in a box of its own the exact line stays (every page grows by the same factor)
+    if (scrollRoot) scrollRoot.scrollTo({ top: at.current * scrollRoot.scrollHeight, behavior: "instant" });
+    else requestAnimationFrame(() => jumpRef.current(reading.current));
+  }, [pageWidth, jumpRef, scrollRoot]);
 
   // Save the place a moment after scrolling stops.
   useEffect(() => {
