@@ -4,7 +4,7 @@ import { IconTip } from "@/components/IconTip";
 import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
@@ -859,6 +859,7 @@ export function Pages({
         const vp = first.getViewport({ scale: 1 });
         setRatio(vp.height / vp.width);
         setDoc(d);
+        setErr(null); // a new link after one that ran out
         onPagesRef.current?.(d.numPages);
       } catch {
         if (!cancelled) setErr("לא הצלחתי לטעון את הפרק.");
@@ -949,6 +950,11 @@ export function Pages({
       },
       { root, rootMargin: "1600px 0px" },
     );
+    // The page I'm on crosses the middle of the screen. In a box of its own (the split view, the
+    // focus timer) pages can be so small that a few fit: there it's the one near the top, so
+    // jumping to a page, or opening at it, counts as that page.
+    const near15 = Math.round(topOffset + viewH * 0.15);
+    const line = scrollRoot && viewH ? `-${near15}px 0px -${Math.max(0, viewH - near15 - 2)}px 0px` : "-45% 0px -45% 0px";
     const seen = new IntersectionObserver(
       (entries) => {
         for (const e of entries)
@@ -958,7 +964,7 @@ export function Pages({
             setCurrent(n);
           }
       },
-      { root, rootMargin: "-45% 0px -45% 0px" },
+      { root, rootMargin: line },
     );
     slots.current.forEach((s) => {
       if (s) {
@@ -970,15 +976,17 @@ export function Pages({
       near.disconnect();
       seen.disconnect();
     };
-  }, [doc, draw, onPage, scrollRoot]);
+  }, [doc, draw, onPage, scrollRoot, topOffset, viewH]);
 
   // Jumping to a page, and opening at the remembered one.
   useEffect(() => {
-    jumpRef.current = (p: number) =>
-      slots.current[
-        Math.max(0, Math.min((doc?.numPages ?? 1) - 1, p - 1))
-      ]?.scrollIntoView({ block: "start" });
-  }, [doc, jumpRef]);
+    jumpRef.current = (p: number) => {
+      const slot = slots.current[Math.max(0, Math.min((doc?.numPages ?? 1) - 1, p - 1))];
+      // in a box of its own, only the box scrolls: scrollIntoView would move the page around it too
+      if (slot && scrollRoot) scrollRoot.scrollBy({ top: slot.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - (topOffset || 8), behavior: "instant" });
+      else slot?.scrollIntoView({ block: "start" });
+    };
+  }, [doc, jumpRef, scrollRoot, topOffset]);
   const opened = useRef(false);
   useEffect(() => {
     if (doc && width && !opened.current) {
@@ -992,12 +1000,22 @@ export function Pages({
   useEffect(() => {
     reading.current = current;
   }, [current]);
-  const lastWidth = useRef(0);
+  const at = useRef(0);
   useEffect(() => {
+    if (!scrollRoot) return;
+    const keep = () => void (at.current = scrollRoot.scrollTop);
+    scrollRoot.addEventListener("scroll", keep, { passive: true });
+    return () => scrollRoot.removeEventListener("scroll", keep);
+  }, [scrollRoot]);
+  const lastWidth = useRef(0);
+  useLayoutEffect(() => {
     const was = lastWidth.current;
     lastWidth.current = pageWidth;
-    if (opened.current && was && pageWidth && was !== pageWidth) requestAnimationFrame(() => jumpRef.current(reading.current));
-  }, [pageWidth, jumpRef]);
+    if (!opened.current || !was || !pageWidth || was === pageWidth) return;
+    // in a box of its own the exact line stays (every page grows by the same factor)
+    if (scrollRoot) scrollRoot.scrollTo({ top: (at.current * pageWidth) / was, behavior: "instant" });
+    else requestAnimationFrame(() => jumpRef.current(reading.current));
+  }, [pageWidth, jumpRef, scrollRoot]);
 
   // Save the place a moment after scrolling stops.
   useEffect(() => {
@@ -1010,6 +1028,8 @@ export function Pages({
   }, [current, chapterId, doc]);
 
   const pages = doc?.numPages ?? 0;
+  // in a box of its own there's room under a short last page, so it too can reach the top
+  const tail = scrollRoot && doc ? Math.max(0, viewH - topOffset - pageWidth * ratio - 8) : 0;
   return (
     <div ref={box} className={pageWidth > width ? "overflow-x-auto" : ""} dir="ltr">
       {err && (
@@ -1040,6 +1060,7 @@ export function Pages({
             role="img"
           />
         ))}
+        {tail > 0 && <div style={{ height: tail }} aria-hidden />}
       </div>
     </div>
   );

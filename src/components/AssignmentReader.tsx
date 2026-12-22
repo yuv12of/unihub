@@ -3,7 +3,7 @@
 import { IconTip } from "@/components/IconTip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getCourseBooks, getFocusBook, saveAssignmentPlace } from "@/app/act";
 import type { FocusBook } from "@/app/bookActions";
 import type { CourseBooks } from "@/app/studyToolActions";
@@ -12,6 +12,7 @@ import { AssignmentTools } from "@/components/AssignmentTools";
 import { FitControls, Pages, useReaderKeys, useReaderView } from "@/components/BookReader";
 import { FOCUS_EVENT, useMinWidth } from "@/components/focusShared";
 import { Icon } from "@/components/Icon";
+import { SplitReader, useSplitView } from "@/components/SplitReader";
 import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 
 type Doc = "sheet" | "book";
@@ -65,13 +66,17 @@ function toTop() {
   else window.scrollTo(0, 0);
 }
 
+/** The files' links last an hour; past this a side that opens again gets a new one first. */
+const LINK_FRESH_MS = 50 * 60_000;
+
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /**
  * One assignment's question sheet in the same reader as the books, with the course's book one tap
  * away (the sheet and the book each keep their page), and beside them the tools for the
  * assignment: where I am, statements, hints, review (a tab on a phone). Opens at the page I
- * stopped at. Keyboard: B switches between the sheet and the book.
+ * stopped at. From a tablet up the sheet and the book can also be on screen together (SplitReader).
+ * Keyboard: B switches between the sheet and the book, S splits the screen.
  */
 export function AssignmentReader({
   course,
@@ -102,9 +107,20 @@ export function AssignmentReader({
   const book = useCourseBook(course.code);
   const hasBooks = !!book.list?.books.length;
 
-  const page = doc === "sheet" ? sheetPage : book.page;
-  const pages = doc === "sheet" ? sheetPages : book.pages;
-  const jump = doc === "sheet" ? sheetJump : bookJump;
+  const [splitView, setSplitView] = useSplitView();
+  const tablet = useMinWidth(768);
+  const canSplit = tablet && hasBooks;
+  // while the list of books is on its way, a remembered split already opens as one
+  const split = tablet && splitView.on && (hasBooks || !book.list);
+  // in the split view: the side I touched last (the keys turn its pages), and the tools over the book
+  const [active, setActive] = useState<Doc>("sheet");
+  const [toolsOver, setToolsOver] = useState(false);
+  const closeTools = useCallback(() => setToolsOver(false), []);
+
+  const now = split ? active : doc;
+  const page = now === "sheet" ? sheetPage : book.page;
+  const pages = now === "sheet" ? sheetPages : book.pages;
+  const jump = now === "sheet" ? sheetJump : bookJump;
   useReaderKeys({ page, pages, jump: (p) => jump.current(p), zoom: view.zoom, setZoom: (zoom) => setView({ zoom }) });
 
   // The sheet and the book stay loaded while the other one shows; coming back to one returns to its
@@ -142,7 +158,29 @@ export function AssignmentReader({
     };
   }, [shown]);
 
-  const { list, open, loading, load, setPage: setBookPage } = book;
+  const { list, open, loading, error, load, setPage: setBookPage } = book;
+  const firstChapter = useMemo(
+    () => list?.reading ?? (list?.books[0]?.chapters[0] ? { bookId: list.books[0].id, idx: list.books[0].chapters[0].idx } : null),
+    [list],
+  );
+  // the split view shows the book right away: the chapter I'm reading
+  useEffect(() => {
+    if (split && !open && !loading && !error && firstChapter) void load(firstChapter);
+  }, [split, open, loading, error, firstChapter, load]);
+
+  const linkAt = useRef({ sheet: 0, book: 0 });
+  useEffect(() => void (linkAt.current.sheet = Date.now()), [file.url]);
+  useEffect(() => void (linkAt.current.book = Date.now()), [open?.url]);
+  const setSplit = (on: boolean, to: Doc = active) => {
+    // both sides open their files again: links that are about to run out are replaced
+    if (Date.now() - linkAt.current.sheet > LINK_FRESH_MS) router.refresh();
+    if (open && Date.now() - linkAt.current.book > LINK_FRESH_MS) void load({ bookId: open.bookId, idx: open.idx, page: book.page });
+    setSide("read");
+    setToolsOver(false);
+    if (on) setActive(doc);
+    else if (to === "sheet" || open) setDoc(to);
+    setSplitView({ on });
+  };
   // another chapter starts from its top (and then goes to its own page), not from where the last one was scrolled to
   const chapterId = open?.chapterId;
   useLayoutEffect(() => {
@@ -160,11 +198,22 @@ export function AssignmentReader({
   const openBook = useCallback(
     (want?: BookPlace) => {
       setSide("read");
+      if (split) {
+        // the book's side goes there; the sheet stays where it is
+        setToolsOver(false);
+        setActive("book");
+        if (!want) return;
+        if (open?.bookId !== want.bookId || open.idx !== want.idx) void load(want);
+        else if (want.page) {
+          setBookPage(want.page);
+          bookJump.current(want.page);
+        }
+        return;
+      }
       if (!want) {
         setDoc("book");
         if (open || loading) return;
-        const start = list?.reading ?? (list?.books[0]?.chapters[0] ? { bookId: list.books[0].id, idx: list.books[0].chapters[0].idx } : null);
-        if (start) void load(start);
+        if (firstChapter) void load(firstChapter);
         return;
       }
       if (open && open.bookId === want.bookId && open.idx === want.idx) {
@@ -180,21 +229,31 @@ export function AssignmentReader({
       setDoc("book");
       void load(want);
     },
-    [open, loading, list, load, setBookPage, doc],
+    [open, loading, firstChapter, load, setBookPage, doc, split],
   );
 
   useEffect(() => {
-    if (!hasBooks) return;
+    if (!hasBooks && !split) return;
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.code !== "KeyB" || typing(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.code !== "KeyB" && e.code !== "KeyS") || typing(e.target)) return;
+      // the page stays as it is while the focus timer covers it
+      if (document.querySelector("[role=dialog][aria-modal]")) return;
+      if (e.code === "KeyS") {
+        if (!canSplit && !split) return;
+        e.preventDefault();
+        setSplit(!split);
+        return;
+      }
       e.preventDefault();
-      if (doc === "book") setDoc("sheet");
+      if (split) setActive((a) => (a === "book" ? "sheet" : "book"));
+      else if (doc === "book") setDoc("sheet");
       else openBook();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [hasBooks, doc, openBook]);
+  });
 
+  const saveSheet = (p: number) => void saveAssignmentPlace(file.id, p).catch(() => {});
   const showTools = !!tracked && view.panel;
   const due = assignment.daysLeft == null ? null : assignment.daysLeft < 0 ? "ההגשה עברה" : assignment.daysLeft === 0 ? "להגשה היום" : `${assignment.daysLeft} ימים להגשה`;
   const docs: [Doc, string][] = hasBooks
@@ -203,7 +262,37 @@ export function AssignmentReader({
         ["book", "ספר"],
       ]
     : [["sheet", "דף המטלה"]];
-  const pick = (d: Doc) => (d === "book" ? openBook() : (setDoc("sheet"), setSide("read")));
+  const pick = (d: Doc) => {
+    if (split) setSplit(false, d);
+    else if (d === "book") openBook();
+    else {
+      setDoc("sheet");
+      setSide("read");
+    }
+  };
+  const chapterPicker =
+    open && list ? (
+      <NativeSelect
+        value={`${open.bookId}:${open.idx}`}
+        onChange={(e) => {
+          const [bookId, idx] = e.target.value.split(":");
+          void load({ bookId, idx: Number(idx) });
+        }}
+        className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none"
+        aria-label="פרק בספר"
+      >
+        {list.books.map((b) => (
+          <NativeSelectOptGroup key={b.id} label={b.title}>
+            {b.chapters.map((c) => (
+              <NativeSelectOption key={c.idx} value={`${b.id}:${c.idx}`}>
+                {c.done ? "✓ " : ""}
+                {c.title}
+              </NativeSelectOption>
+            ))}
+          </NativeSelectOptGroup>
+        ))}
+      </NativeSelect>
+    ) : null;
   const phoneTabs = docs.length > 1 || !!tracked;
 
   return (
@@ -219,27 +308,8 @@ export function AssignmentReader({
               {course.name}
               {assignment.dueLabel ? ` · הגשה ${assignment.dueLabel}${due ? `, ${due}` : ""}` : ""}
             </p>
-            {doc === "book" && open && list && shown ? (
-              <NativeSelect
-                value={`${open.bookId}:${open.idx}`}
-                onChange={(e) => {
-                  const [bookId, idx] = e.target.value.split(":");
-                  void load({ bookId, idx: Number(idx) });
-                }}
-                className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none"
-                aria-label="פרק בספר"
-              >
-                {list.books.map((b) => (
-                  <NativeSelectOptGroup key={b.id} label={b.title}>
-                    {b.chapters.map((c) => (
-                      <NativeSelectOption key={c.idx} value={`${b.id}:${c.idx}`}>
-                        {c.done ? "✓ " : ""}
-                        {c.title}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelectOptGroup>
-                ))}
-              </NativeSelect>
+            {!split && doc === "book" && shown && chapterPicker ? (
+              chapterPicker
             ) : others.length > 1 ? (
               <NativeSelect value={assignment.n} onChange={(e) => router.push(`/courses/${course.code}/assignment/${e.target.value}`)} className="min-h-0 w-full truncate border-0 bg-transparent px-0 py-0 pe-6 font-medium hover:border-0 focus:outline-none" aria-label="מטלה">
                 {others.map((o) => (
@@ -252,7 +322,7 @@ export function AssignmentReader({
               <h1 className="truncate font-medium">{assignment.label}</h1>
             )}
           </div>
-          {pages > 0 && (
+          {!split && pages > 0 && (
             <span className="shrink-0 text-sm tabular-nums text-ink-soft" aria-live="polite">
               {page}/{pages}
             </span>
@@ -264,14 +334,27 @@ export function AssignmentReader({
                  
                   type="button"
                   onClick={() => pick(d)}
-                  aria-pressed={doc === d}
+                  aria-pressed={!split && doc === d}
                  
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${doc === d ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${!split && doc === d ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
                 >
                   <Icon name={d === "book" ? "book" : "pencil"} className="size-4" />
                   {label}
                 </button></IconTip>
               ))}
+              {canSplit && (
+                <IconTip label="דף המטלה והספר יחד (S)">
+                  <button
+                    type="button"
+                    onClick={() => setSplit(!split)}
+                    aria-pressed={split}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${split ? "bg-primary text-on-accent" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    <Icon name="split" className="size-4" />
+                    מפוצל
+                  </button>
+                </IconTip>
+              )}
             </div>
           )}
           <div className="hidden sm:flex">
@@ -290,26 +373,31 @@ export function AssignmentReader({
           {tracked && (
             <IconTip label="מעקב, משפטים, רמזים ובדיקה"><button
               type="button"
-              onClick={() => setView({ panel: !view.panel })}
-              aria-pressed={view.panel}
+              onClick={() => (split ? setToolsOver((o) => !o) : setView({ panel: !view.panel }))}
+              aria-pressed={split ? toolsOver : view.panel}
               aria-label="כלים למטלה"
              
               className="hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-soft hover:text-ink lg:inline-flex"
             >
               <Icon name="list" className="size-4" />
-              <span className="hidden 2xl:inline">{view.panel ? "הסתרת הכלים" : "כלים"}</span>
+              <span className="hidden 2xl:inline">{(split ? toolsOver : view.panel) ? "הסתרת הכלים" : "כלים"}</span>
             </button></IconTip>
           )}
         </div>
         {phoneTabs && (
           <div className="mt-2 flex gap-1 lg:hidden" role="tablist" aria-label="תצוגה">
             {docs.map(([d, label]) => (
-              <button key={d} type="button" role="tab" aria-selected={side === "read" && doc === d} onClick={() => pick(d)} className={`flex-1 rounded-full py-1.5 text-sm ${side === "read" && doc === d ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
+              <button key={d} type="button" role="tab" aria-selected={!split && side === "read" && doc === d} onClick={() => pick(d)} className={`flex-1 rounded-full py-1.5 text-sm ${!split && side === "read" && doc === d ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
                 {label}
               </button>
             ))}
+            {canSplit && (
+              <button type="button" role="tab" aria-selected={split && !toolsOver} onClick={() => (split ? setToolsOver(false) : setSplit(true))} className={`flex-1 rounded-full py-1.5 text-sm ${split && !toolsOver ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
+                מפוצל
+              </button>
+            )}
             {tracked && (
-              <button type="button" role="tab" aria-selected={side === "tools"} onClick={() => setSide("tools")} className={`flex-1 rounded-full py-1.5 text-sm ${side === "tools" ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
+              <button type="button" role="tab" aria-selected={split ? toolsOver : side === "tools"} onClick={() => (split ? setToolsOver((o) => !o) : setSide("tools"))} className={`flex-1 rounded-full py-1.5 text-sm ${(split ? toolsOver : side === "tools") ? "bg-primary text-on-accent" : "text-ink-soft"}`}>
                 מעקב וכלים
               </button>
             )}
@@ -317,6 +405,23 @@ export function AssignmentReader({
         )}
       </div>
 
+      {split ? (
+        <SplitReader
+          split={splitView}
+          onSplit={setSplitView}
+          sheet={{ url: file.url, chapterId: "", page: sheetPage, pages: sheetPages, onPage: onSheetPage, onPages: setSheetPages, onSave: saveSheet, jumpRef: sheetJump }}
+          book={open ? { url: open.url, chapterId: open.chapterId, page: book.page, pages: book.pages, onPage: onBookPage, jumpRef: bookJump } : null}
+          bookTitle={chapterPicker ?? <span className="font-medium">ספר</span>}
+          bookEmpty={error ? <p className="panel p-5 text-ink-soft">{error}</p> : <div className="aspect-[1/1.414] w-full animate-pulse rounded-lg bg-rule/50" aria-hidden />}
+          bookError={open ? error : null}
+          active={active}
+          onActive={setActive}
+          fit={view.fit}
+          zoom={view.zoom}
+          tools={toolsOver && tracked ? <AssignmentTools code={course.code} color={course.color} tracked={tracked} onOpenBook={openBook} /> : null}
+          onCloseTools={closeTools}
+        />
+      ) : (
       <div className={`grid items-start gap-8 ${showTools ? "lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_28rem]" : ""}`}>
         <div className={side === "read" ? "" : "hidden lg:block"}>
           <div className={doc === "sheet" ? "" : "hidden"}>
@@ -324,13 +429,13 @@ export function AssignmentReader({
             <Pages
               url={file.url}
               chapterId=""
-              initialPage={file.page}
+              initialPage={sheetPage}
               zoom={roomy ? view.zoom : 1}
               fit={roomy ? view.fit : "width"}
               topOffset={wide ? 72 : roomy ? 160 : 0}
               onPage={onSheetPage}
               onPages={setSheetPages}
-              onSave={(p) => void saveAssignmentPlace(file.id, p).catch(() => {})}
+              onSave={saveSheet}
               jumpRef={sheetJump}
             />
           </div>
@@ -364,6 +469,7 @@ export function AssignmentReader({
           </aside>
         )}
       </div>
+      )}
     </div>
   );
 }
