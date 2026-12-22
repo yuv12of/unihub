@@ -40,6 +40,9 @@ export function gate(s: AiState, spent: Spent, now: { date: string; iso: string 
   return { instant: true };
 }
 
+/** After this many instant tries a request is left to the scheduled task, so a bad one can't keep spending. */
+export const MAX_TRIES = 3;
+
 export type When = "now" | "noon" | "morning";
 export const WHEN_LABEL: Record<When, string> = { now: "עכשיו", noon: "עד הצהריים", morning: "עד הבוקר" };
 
@@ -47,3 +50,6 @@ export const WHEN_LABEL: Record<When, string> = { now: "עכשיו", noon: "עד
 const MORNING = 5 * 60 + 25;
 const NOON = 13 * 60 + 10;
 export const nextRun = (minutes: number): "noon" | "morning" => (minutes >= MORNING && minutes < NOON ? "noon" : "morning");
+
+/** When a request that is waiting will be answered. */
+export const whenFor = (g: Gate, attempts: number, minutes: number): When => (g.instant && attempts < MAX_TRIES ? "now" : nextRun(minutes));

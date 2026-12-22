@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { anonClient, bearer, buildFromFeed, israelNow, loadPrivate, restForFeed, type PrivateFeed } from "@/lib/privateFeed";
 import { deliverNotifications, sendPush, sendPushAsServer } from "@/lib/push";
 import { remindersFor, type ReminderExtras } from "@/lib/reminders";
@@ -16,6 +16,11 @@ import { CURRENT_SEMESTER, semester, typeLabel } from "@/lib/semester";
 import { isStudyPush, modulesOf } from "@/lib/modules";
 import { goalPushes } from "@/lib/goalMeta";
 import { loadGoals } from "@/lib/goals";
+import { liveDeps } from "@/lib/ai/deps";
+import { resumeWaiting } from "@/lib/ai/run";
+
+/** An AI request that nobody ran is answered after the reply. */
+export const maxDuration = 300;
 
 /**
  * Called every 10 minutes by any user's Apps Script.
@@ -86,6 +91,7 @@ export async function POST(req: Request) {
     exams = await scanExamMails(admin, weekly ? 120 : 3).catch(() => 0);
     sent += others + (await deliverNotifications());
     google = await syncDueGoogle(admin);
+    after(() => resumeWaiting(liveDeps(admin)).catch((e) => console.error("[ai resume]", e)));
   }
   return Response.json({ sent, others, google, pdfs, exams });
 }

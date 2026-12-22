@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { costUsd } from "@/lib/ai/models";
-import { WHEN_LABEL, gate, nextRun, troubleOf, type AiState } from "@/lib/ai/policy";
+import { WHEN_LABEL, gate, nextRun, troubleOf, whenFor, type AiState } from "@/lib/ai/policy";
 
 describe("costUsd", () => {
   it("uses the list price per million tokens", () => {
@@ -60,5 +60,13 @@ describe("the next scheduled run", () => {
     expect(nextRun(13 * 60 + 9)).toBe("noon");
     expect(nextRun(13 * 60 + 10)).toBe("morning");
     expect(WHEN_LABEL).toEqual({ now: "עכשיו", noon: "עד הצהריים", morning: "עד הבוקר" });
+  });
+});
+
+describe("whenFor", () => {
+  it("is now only while instant is open and the request has tries left", () => {
+    expect(whenFor({ instant: true }, 0, 600)).toBe("now");
+    expect(whenFor({ instant: true }, 3, 600)).toBe("noon");
+    expect(whenFor({ instant: false, why: "off" }, 0, 1200)).toBe("morning");
   });
 });

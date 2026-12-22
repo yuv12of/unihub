@@ -9,6 +9,8 @@ import { MathText } from "@/components/MathText";
 import { HINT_NAMES, TAG_LABEL, byPart, comparePart, partTitle, reviewLine, splitPart, type HintPart } from "@/lib/studyTools";
 import type { MistakeLine } from "@/lib/checked";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
+import { WHEN_LABEL } from "@/lib/ai/policy";
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -39,6 +41,28 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
       live = false;
     };
   }, [code, n]);
+
+  // Asked, and Claude can answer now: start it, then look for the result every few seconds.
+  // Closing the tab loses nothing: the request is saved and the hints wait here.
+  const runId = data?.when === "now" && !data.parts.length ? data.requestId : null;
+  useEffect(() => {
+    if (!runId) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const until = Date.now() + 5 * 60_000;
+    void fetch("/api/ai/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: runId }) }).catch(() => {});
+    const look = async () => {
+      const d = await getHints(code, n).catch(() => null);
+      if (!live) return;
+      if (d) setData(d);
+      if (Date.now() < until) timer = setTimeout(() => void look(), 5000);
+    };
+    timer = setTimeout(() => void look(), 5000);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [runId, code, n]);
 
   const open = async (part: string) => {
     setErr(null);
@@ -91,7 +115,7 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
                 }
               }}
             >
-              לנסות שוב הלילה
+              לנסות שוב
             </button>
           </div>
         )}
@@ -102,7 +126,14 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
               : data.noSheet
                 ? "למטלה הזו אין דף מטלה משלה ב־Unihub (רק חוברת של כל המטלות, או כלום), אז אין ממה לכתוב רמזים. מעלים את הדף בלשונית המטלות של הקורס."
                 : data.requested
-                  ? "הרמזים למטלה הזו עוד לא נכתבו. הבקשה נרשמה עכשיו: הם נכתבים בלילה ומחכים כאן בבוקר."
+                  ? data.when === "now"
+                    ? (
+                        <span className="inline-flex items-center gap-2" role="status">
+                          <Spinner />
+                          כותב רמזים. זה לוקח דקה או שתיים, ואפשר לסגור את הלשונית.
+                        </span>
+                      )
+                    : `הרמזים למטלה הזו עוד לא נכתבו. הבקשה נרשמה, והם יחכו כאן ${WHEN_LABEL[data.when ?? "morning"]}.`
                   : "הרמזים למטלה הזו עוד לא נכתבו, והבקשה לא נרשמה. נסו לפתוח את הלשונית שוב."}
           </p>
         )}

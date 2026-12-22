@@ -2,9 +2,9 @@
 /**
  * Study tools around an assignment: its progress inside the focus timer, the course's books next
  * to the sheet, the numbered statements of the course (citation finder and cite check), graduated
- * hints, and proof review. Hints and reviews are written by the owner's scheduled Claude task
- * (docs/scheduled-tasks.md); these actions only read them, open one more hint, queue a review and
- * tick a comment.
+ * hints, and proof review. Hints are written by the Claude API when it's open (lib/ai), otherwise
+ * by the owner's scheduled Claude task (docs/scheduled-tasks.md), which also writes the reviews;
+ * these actions only read them, ask for them, open one more hint and tick a comment.
  */
 import { action, must } from "@/app/guard";
 import { adminClient } from "@/lib/supabase/admin";
@@ -22,6 +22,9 @@ import { getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trac
 import type { QStatus } from "@/lib/tracker";
 import { getCourses } from "@/lib/userdata";
 import { CURRENT_SEMESTER, addDays, daysBetween, formatHebrewDate, semester, todayInIsrael, typeLabel } from "@/lib/semester";
+import { gate, whenFor, type When } from "@/lib/ai/policy";
+import { adminStore } from "@/lib/ai/run";
+import { israelNow } from "@/lib/privateFeed";
 import type { ActionCtx, Failed } from "@/app/guard";
 
 const CODE = /^\d{5}$/;
@@ -196,8 +199,12 @@ const HINT_COLS = "n, part, topic, levels, revealed, revealed_at";
 export interface Hints {
   /** hints are written only in the owner's account */
   available: boolean;
-  /** none yet, and the request to write them is recorded (they are written overnight) */
+  /** none yet, and the request to write them is recorded */
   requested: boolean;
+  /** when they will be written: right now, or by the next scheduled run */
+  when: When | null;
+  /** the saved request, for /api/ai/run when it can be answered now */
+  requestId: string | null;
   /** the assignment has no sheet of its own to write hints from */
   noSheet: boolean;
   /** why the last attempt to write them failed, as the scheduled task reported it */
@@ -219,6 +226,24 @@ async function recordHintRequest(supabase: Sb, key: HintKey): Promise<Pick<Hints
   return { requested: !error, noSheet: false };
 }
 
+/** Puts the assignment on the AI request list (or finds it there) and says when it will be answered. */
+async function queueHints(key: HintKey): Promise<Pick<Hints, "when" | "requestId">> {
+  const now = israelNow();
+  try {
+    const store = adminStore(adminClient()!);
+    const subject = { course: key.course_code, semester: key.semester, n: key.n };
+    const id = await store.open(key.user_id, "hints", hintSubject(key), subject);
+    const [row, state, spent] = await Promise.all([store.get(id), store.state(key.user_id), store.spent(key.user_id)]);
+    return { when: whenFor(gate(state, spent, { date: now.date, iso: new Date().toISOString() }), row?.attempts ?? 0, now.minutes), requestId: id };
+  } catch (e) {
+    // the overnight task still finds the request in hint_requests
+    console.error("[queueHints]", e);
+    return { when: "morning", requestId: null };
+  }
+}
+const hintSubject = (k: HintKey) => `${k.course_code}|${k.semester}|${k.n}`;
+const NOT_ASKED = { requested: false, noSheet: false, error: null, when: null, requestId: null } as const;
+
 /**
  * The hints of an assignment (only the opened ones travel). In the owner's account, opening this
  * on an assignment without hints records the request to write them, and renews its link to the
@@ -230,14 +255,22 @@ export async function getHints(code: string, n: string): Promise<Hints | Failed>
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };
     const { data, error } = await supabase.from("assignment_hints").select(HINT_COLS).match(key);
     if (error) throw new Error(missing(error.message) ? NOT_READY : error.message);
-    if (data?.length || !isAdmin) return { available: isAdmin, requested: false, noSheet: false, error: null, parts: (data ?? []).map(hintPart) };
+    if (data?.length || !isAdmin) return { ...NOT_ASKED, available: isAdmin, parts: (data ?? []).map(hintPart) };
 
     const { data: asked } = await supabase.from("hint_requests").select("sheet_url_at, error").match(key).maybeSingle();
     // a failed request waits for "try again"; a waiting one is renewed when its link is 4 days old
-    if (asked?.error) return { available: true, requested: true, noSheet: false, error: asked.error as string, parts: [] };
+    const { data: last } = await supabase
+      .from("ai_requests")
+      .select("status, error")
+      .match({ user_id: userId, kind: "hints", dedupe: hintSubject(key) })
+      .order("requested_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const failed = (asked?.error as string | null) || (last?.status === "failed" ? ((last.error as string | null) ?? "משהו השתבש") : null);
+    if (failed) return { ...NOT_ASKED, available: true, requested: true, error: failed, parts: [] };
     const fresh = !!asked?.sheet_url_at && Date.now() - new Date(asked.sheet_url_at as string).getTime() < 4 * 24 * 3600 * 1000;
-    if (fresh) return { available: true, requested: true, noSheet: false, error: null, parts: [] };
-    return { available: true, error: null, parts: [], ...(await recordHintRequest(supabase, key)) };
+    const rec = fresh ? { requested: true, noSheet: false } : await recordHintRequest(supabase, key);
+    return { ...NOT_ASKED, available: true, parts: [], ...rec, ...(rec.requested && (await queueHints(key))) };
   });
 }
 
@@ -247,7 +280,8 @@ export async function retryHints(code: string, n: string): Promise<Hints | Faile
     if (!CODE.test(code) || !N.test(n)) throw new Error("מטלה לא תקינה");
     if (!isAdmin) throw new Error("רמזים נכתבים כרגע רק בחשבון הראשי");
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };
-    return { available: true, error: null, parts: [], ...(await recordHintRequest(supabase, key)) };
+    const rec = await recordHintRequest(supabase, key);
+    return { ...NOT_ASKED, available: true, parts: [], ...rec, ...(rec.requested && (await queueHints(key))) };
   });
 }
 
