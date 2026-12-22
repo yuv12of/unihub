@@ -161,6 +161,7 @@ export const restoreStudyEntry = w(Log.restoreStudyEntry);
 
 import * as Move from "@/app/planMoveActions";
 export const setSessionMove = w(Move.setSessionMove);
+export const setSessionCut = w(Move.setSessionCut);
 import * as Edit from "@/app/eventEditActions";
 export const editMeeting = w(Edit.editMeeting);
 export const restoreMeeting = w(Edit.restoreMeeting);

@@ -19,7 +19,7 @@ import { occurrencesFor } from "@/lib/planfor";
 import { TodayRoutines } from "@/components/TodayRoutines";
 import { InvitesList } from "@/components/InvitesList";
 import { UpdatesList } from "@/components/UpdatesList";
-import { baseRef, nextExams, sessionKey, type Session } from "@/lib/planner";
+import { cutOf, baseRef, nextExams, sessionKey, type Session } from "@/lib/planner";
 import { duration, durationShort, range } from "@/lib/time";
 import { weekStart } from "@/lib/routines";
 import { CourseChip } from "@/components/CourseChip";
@@ -48,6 +48,7 @@ import { DayCheckCard } from "@/components/DayCheckCard";
 import { MeetupFilesCard } from "@/components/MeetupFilesCard";
 import { CheckedTodayCard } from "@/components/CheckedTodayCard";
 import { MeetupBanner } from "@/components/MeetupBanner";
+import { YesterdayCard } from "@/components/YesterdayCard";
 import { SessionMoveButton } from "@/components/SessionMoveButton";
 import { currentMeetup } from "@/lib/meetup";
 import { canEditMeeting, changeNote } from "@/lib/eventEdit";
@@ -133,7 +134,7 @@ async function Today() {
   const booksP = getBooks();
   const invitesP = getPendingInvites();
   const liveP = getStudyingNow();
-  const [{ progress, exams, plan, status, courses, events, routines, logs, offDays, manualOff, prefs }, updates, invites, people, live, profile, studyDays, cheers, hasPush, books, plans, forum, inviters, jdays] =
+  const [{ progress, exams, plan, pastSessions, status, courses, events, routines, logs, offDays, manualOff, prefs }, updates, invites, people, live, profile, studyDays, cheers, hasPush, books, plans, forum, inviters, jdays] =
     await Promise.all([
       getUserPlan(today),
       getUpdates(),
@@ -197,6 +198,14 @@ async function Today() {
   const academicToday = academicOn(today);
   const nextAcademic = academicEvents.find((e) => e.date > today);
   const todaySessions = plan.sessions.filter((x) => x.date === today);
+  // Yesterday's study nobody marked (not from before I joined).
+  const yesterday = addDays(today, -1);
+  const unmarkedYesterday =
+    supabaseEnabled && mods.study && courses.length > 0 && !(profile?.created_at && todayInIsrael(new Date(profile.created_at)) > yesterday)
+      ? pastSessions(yesterday)
+          .filter((x) => x.date === yesterday && !status[sessionKey(x)])
+          .map((x) => ({ key: sessionKey(x), title: x.title, start: x.start, end: x.end, minutes: x.minutes, courseCode: x.courseCode, color: themeOf(courses, x.courseCode).color }))
+      : [];
   const week = groupByDay(plan.sessions.filter((x) => x.date > today && x.date <= addDays(today, 6)));
   const upcomingExams = nextExams(exams, today);
   const open = allDeadlines(today, courses).filter((d) => {
@@ -329,6 +338,8 @@ async function Today() {
             }
           />
         )}
+
+        <YesterdayCard date={yesterday} sessions={unmarkedYesterday} />
 
         {/* The rest of today, in time order. Past sessions nobody marked ask to be marked. */}
         {(dayRows.length > 0 || week.length > 0 || !upNext) && (
@@ -765,6 +776,7 @@ function SessionRow({
               start={x.start}
               minutes={x.minutes}
               moved={!!x.moved}
+              cut={cutOf(x)}
               today={x.date}
               courseCode={x.courseCode}
               courses={courses.map((c) => ({ code: c.code, short: themeOf(courses, c.code).short, color: themeOf(courses, c.code).color }))}

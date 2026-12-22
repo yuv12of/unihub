@@ -11,7 +11,7 @@ import { vacationsOf } from "@/lib/vacation";
 import { occurrencesFor } from "@/lib/planfor";
 import { awakeWindow, CATEGORY } from "@/lib/routines";
 import { addDays } from "@/lib/semester";
-import { sessionKey } from "@/lib/planner";
+import { cutOf, sessionKey } from "@/lib/planner";
 import { academicByDay } from "@/lib/academic";
 import { canEditMeeting, changeNote } from "@/lib/eventEdit";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -34,8 +34,10 @@ export default function SemesterPage() {
 async function Semester() {
   await connection();
   const today = todayInIsrael();
-  const [{ progress, exams, plan, events, status, courses, routines, logs, offDays, manualOff, prefs }, people] = await Promise.all([getUserPlan(today), getPeople()]);
+  const [{ progress, exams, plan, events, status, pastSessions, courses, routines, logs, offDays, manualOff, prefs }, people] = await Promise.all([getUserPlan(today), getPeople()]);
   const [studied, me] = await Promise.all([getMyStudyDays(), getMyProfile()]);
+  // Past days too, so study that wasn't marked in time can still be marked (not from before I joined).
+  const sessions = [...pastSessions(me?.created_at ? todayInIsrael(new Date(me.created_at)) : undefined), ...plan.sessions];
   const { wake, bed } = awakeWindow(routines);
   const [nh, nm] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).split(":").map(Number);
   const connected = people.filter((p) => p.i_follow === "accepted" || p.follows_me === "accepted");
@@ -66,7 +68,7 @@ async function Semester() {
       end: e.start_time ? `${String(Math.min(23, Number(e.start_time.slice(0, 2)) + 3)).padStart(2, "0")}${e.start_time.slice(2)}` : undefined,
     });
   }
-  for (const s of plan.sessions) {
+  for (const s of sessions) {
     const key = sessionKey(s);
     items.push({
       date: s.date,
@@ -79,8 +81,9 @@ async function Semester() {
       minutes: s.minutes,
       sessionKey: key,
       status: status[key],
-      note: [s.fromCode ? `במקום ${themeOf(courses, s.fromCode).short}` : s.moved ? "הוזז ידנית" : "", s.why ? `יותר זמן כאן: ${s.why}` : ""].filter(Boolean).join(" · ") || undefined,
+      note: [!status[key] && s.date < today ? "עבר. בוצע או דולג?" : "", s.fromCode ? `במקום ${themeOf(courses, s.fromCode).short}` : s.moved ? "הוזז ידנית" : "", s.why ? `יותר זמן כאן: ${s.why}` : ""].filter(Boolean).join(" · ") || undefined,
       study: !status[key] && s.date >= today ? { moved: !!s.moved, moveKey: s.moveKey ?? key, code: s.courseCode } : undefined,
+      cut: status[key] === "done" ? undefined : cutOf(s),
     });
   }
   for (const ev of events) {
@@ -114,7 +117,7 @@ async function Semester() {
   }
   const mineIds = new Set(routines.filter((r) => r.user_id === me?.id).map((r) => r.id));
   // Routines: four weeks back to ten weeks ahead (sleep stays out of the calendar).
-  for (const o of occurrencesFor({ routines, logs, events, plan, today, from: addDays(today, -28), to: addDays(today, 70), offDays })) {
+  for (const o of occurrencesFor({ routines, logs, events, plan: { ...plan, sessions }, today, from: addDays(today, -28), to: addDays(today, 70), offDays })) {
     if (o.category === "sleep") continue;
     items.push({
       date: o.date,

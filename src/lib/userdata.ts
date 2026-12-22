@@ -5,8 +5,8 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, courseFromRow, CURRENT_SEMESTER, semester, todayInIsrael, type Course, type CourseRow } from "@/lib/semester";
 import { restFor } from "@/lib/hebcal";
-import { baseRef, defaultPrefs, type Exam, type Plan, type StudyPrefs } from "@/lib/planner";
-import { planFor } from "@/lib/planfor";
+import { type Session, baseRef, defaultPrefs, type Exam, type Plan, type StudyPrefs } from "@/lib/planner";
+import { pastSessionsFor, planFor } from "@/lib/planfor";
 import type { Routine, RoutineLog } from "@/lib/routines";
 import { coursesFor, getProgress, type ProgressMap } from "@/lib/progress";
 import type { MeetingOriginal } from "@/lib/eventEdit";
@@ -185,12 +185,12 @@ export async function getPendingInvites(): Promise<Invite[]> {
  * Done/skipped study sessions of the last 400 days (keys start with the date, so a text bound works).
  * Cached per request: the plan, the heatmap and the hours per assignment all read it.
  */
-export const getSessionRows = cache(async (): Promise<{ session_key: string; status: "done" | "skipped"; minutes: number | null }[]> => {
+export const getSessionRows = cache(async (): Promise<{ session_key: string; status: "done" | "skipped"; minutes: number | null; updated_at?: string }[]> => {
   if (!supabaseEnabled) return [];
   const supabase = await createClient();
   const { data } = await supabase
     .from("session_status")
-    .select("session_key, status, minutes")
+    .select("session_key, status, minutes, updated_at")
     .gte("session_key", addDays(todayInIsrael(), -400));
   return data ?? [];
 });
@@ -203,6 +203,8 @@ export interface UserPlan {
   events: UserEvent[];
   status: Record<string, "done" | "skipped">;
   plan: Plan;
+  /** what was planned on the last two weeks' days (from `from` on), marked or not: the calendar shows it */
+  pastSessions: (from?: string) => Session[];
   /** Courses with this user's deadline extensions applied. */
   courses: Course[];
   routines: RoutineWithMembers[];
@@ -237,8 +239,9 @@ export async function getUserPlan(today: string): Promise<UserPlan> {
   const logs = allLogs.filter((l) => l.user_id === me);
   const rest = await restFor(prefs.jewish, addDays(today, -60), addDays(today, 240));
   const allOff = [...offDays, ...rest.offDays];
-  const plan = planFor({ today, prefs, progress, exams, events, rows, courses: base, routines, offDays: allOff, extraBusy: rest.busy });
-  return { progress, exams, prefs, events, status, plan, courses: coursesFor(progress, base), routines, logs, allLogs, me, offDays: allOff, manualOff: offDays };
+  const input = { today, prefs, progress, exams, events, rows, courses: base, routines, offDays: allOff, extraBusy: rest.busy };
+  const plan = planFor(input);
+  return { pastSessions: (from) => pastSessionsFor(input, plan, from), progress, exams, prefs, events, status, plan, courses: coursesFor(progress, base), routines, logs, allLogs, me, offDays: allOff, manualOff: offDays };
 }
 
 export async function getIngestToken(): Promise<string | null> {

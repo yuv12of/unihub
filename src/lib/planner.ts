@@ -44,6 +44,33 @@ export interface SessionMove {
   minutes: number;
   /** study another course in this slot instead (it becomes plain study of that course) */
   code?: string;
+  /** not a move: this planned time was deleted and stays free (see cutId) */
+  deleted?: boolean;
+  /** deleted: the planned key of a session that had been moved by hand (it's matched by key, not by time) */
+  key?: string;
+}
+
+/** How many days back the calendar shows planned sessions, so they can still be marked. */
+export const PAST_DAYS = 14;
+
+/**
+ * A deleted study time. Planned sessions are remembered by their time and not by their key: which
+ * course the plan puts in a slot can change from one day to the next, and a deleted hour must stay free.
+ */
+export interface SessionCut {
+  date: string;
+  start: string;
+  minutes: number;
+  /** only for a session that was moved by hand */
+  key?: string;
+}
+
+/** Where a deleted time is stored in study_prefs.moves (starts with a date, like session keys). */
+export const cutId = (c: SessionCut) => (c.key ? `${c.key}|cut` : `${c.date}|cut|${c.start}`);
+
+/** What to delete for a session: the time the plan gave it, even if it was pushed later that day. */
+export function cutOf(s: Session): SessionCut {
+  return s.moveKey ? { date: s.date, start: s.start, minutes: s.minutes, key: s.moveKey } : { date: s.date, start: s.planStart ?? s.start, minutes: s.minutes };
 }
 
 export const defaultPrefs: StudyPrefs = {
@@ -91,6 +118,8 @@ export interface Session {
   keyDate?: string;
   /** the key the plan gave it, under which study_prefs.moves stores its change (set once moved) */
   moveKey?: string;
+  /** the start the plan gave it, when a moved session pushed it later that day */
+  planStart?: string;
   /** the course the plan gave it, when changed to another course by hand */
   fromCode?: string;
 }
@@ -191,6 +220,7 @@ export function buildPlan({
   doneMinutes = {},
   skipped = new Set<string>(),
   offDays = [],
+  until,
 }: {
   today: string;
   prefs: StudyPrefs;
@@ -204,6 +234,8 @@ export function buildPlan({
   skipped?: Set<string>;
   /** rough days: no studying planned, the work moves to the next days */
   offDays?: string[];
+  /** last day needed (default: to the last deadline). Earlier days come out the same either way. */
+  until?: string;
 }): Plan {
   const off = new Set(offDays);
   const tasks: Task[] = [];
@@ -265,7 +297,8 @@ export function buildPlan({
   }
 
   const lastAssignment = courses.flatMap((c) => c.assignments.map((a) => a.due)).sort().at(-1) ?? today;
-  const horizon = [lastAssignment, ...tasks.map((t) => t.until), ...aimed.map((e) => addDays(e.date, -1))].sort().at(-1)!;
+  const end = [lastAssignment, ...tasks.map((t) => t.until), ...aimed.map((e) => addDays(e.date, -1))].sort().at(-1)!;
+  const horizon = until && until < end ? until : end;
 
   const sessions: Session[] = [];
   const routineLoad = new Map<string, number>(courses.map((c) => [c.code, 0]));
@@ -337,6 +370,19 @@ export function buildPlan({
     }
   }
 
+  // Deleted times: the session is placed as usual (so the rest of the day stays as it was), then dropped.
+  const cuts = Object.values(prefs.moves ?? {}).filter((m) => m.deleted);
+  const cutKeys = new Set(cuts.map((c) => c.key).filter(Boolean));
+  const cutSlots = cuts.filter((c) => !c.key);
+  const dropped = new Set<Session>();
+  const isCut = (s: Session) =>
+    cutKeys.has(sessionKey(s)) ||
+    cutSlots.some((c) => {
+      if (c.date !== s.date) return false;
+      const shared = Math.min(toMin(s.end), toMin(c.start) + c.minutes) - Math.max(toMin(s.start), toMin(c.start));
+      return shared * 2 >= s.minutes; // a new event may have shifted the plan a little since
+    });
+
   for (let day = today; day <= horizon; day = addDays(day, 1)) {
     const slot = prefs.availability[String(weekday(day))];
     if (!slot || slot.minutes < MIN_CHUNK || examDays.has(day) || off.has(day)) continue;
@@ -356,6 +402,7 @@ export function buildPlan({
     const usedToday = new Set<Task>();
     const share = shareFor(day);
     let placedToday = 0;
+    const cutToday = new Set<Task>();
 
     const place = (minutes: number, courseCode: string, kind: SessionKind, title: string, ref: string) => {
       const seg = segments.find(([a, z]) => z - a >= Math.min(minutes, MIN_CHUNK))!;
@@ -367,6 +414,12 @@ export function buildPlan({
       seg[0] += len + BREAK_MINUTES;
       capacity = freeNow();
       sessions.push(s);
+      // Deleted: the time stays free (nothing takes its place today) and its work goes to other days.
+      if (isCut(s)) {
+        if (!cutKeys.has(sessionKey(s))) dropped.add(s);
+        placedToday += len;
+        return 0;
+      }
       // Skipped: it stays visible (so it can be undone), but its work is placed again on another day.
       if (skipped.has(sessionKey(s))) return 0;
       placedToday += len;
@@ -387,13 +440,15 @@ export function buildPlan({
     for (let round = 0; round < 2 && capacity >= MIN_CHUNK; round++) {
       const eligible = tasks
         .filter((t) => t.remaining > 0 && t.from <= day && day <= t.until)
-        .filter((t) => (round === 0 ? !usedToday.has(t) : behind(t, day, prefs)))
+        .filter((t) => (round === 0 ? !usedToday.has(t) : !cutToday.has(t) && behind(t, day, prefs)))
         .sort((a, b) => a.deadline.localeCompare(b.deadline) || (a.kind === "assignment" ? -1 : 1));
       for (const t of eligible) {
         if (capacity < MIN_CHUNK) break;
         const chunk = Math.min(prefs.session_minutes, t.remaining, capacity);
         if (chunk < MIN_CHUNK && chunk < t.remaining) continue;
-        t.remaining -= place(chunk, t.courseCode, t.kind, t.sessionTitle, t.ref);
+        const used = place(chunk, t.courseCode, t.kind, t.sessionTitle, t.ref);
+        t.remaining -= used;
+        if (!used && isCut(sessions[sessions.length - 1])) cutToday.add(t);
         usedToday.add(t);
       }
     }
@@ -407,7 +462,7 @@ export function buildPlan({
       if (examSoon) {
         for (let k = 0; capacity >= MIN_CHUNK && k < 4; k++) {
           const used = place(Math.min(prefs.session_minutes, capacity), examSoon.course_code, "routine", `חזרה לבחינה ב${themeOf(courses, examSoon.course_code).short}`, `exam${k}`);
-          if (!used) break;
+          if (!used && !isCut(sessions[sessions.length - 1])) break;
         }
       } else {
         // With a weekly goal: keep adding sessions (rotating courses) until today's share of the goal
@@ -436,6 +491,10 @@ export function buildPlan({
   }
 
   applyRhythm(sessions, prefs.rhythm, today, (code) => `לימוד שוטף ב${themeOf(courses, code).short}`);
+  if (cuts.length) {
+    const kept = sessions.filter((s) => !dropped.has(s) && !cutKeys.has(sessionKey(s)));
+    sessions.splice(0, sessions.length, ...kept);
+  }
   applyMoves(sessions, prefs.moves, busy, (code) => (courses.some((c) => c.code === code) ? `לימוד שוטף ב${themeOf(courses, code).short}` : null));
 
   const warnings = tasks
@@ -521,6 +580,7 @@ export function applyMoves(
         const next = starts.find((x) => x + len <= 24 * 60 - 1 && free(x, x + len, fixed));
         if (next != null) {
           a = next;
+          s.planStart = s.start;
           s.start = toHHMM(a);
           s.end = toHHMM(a + len);
         }
