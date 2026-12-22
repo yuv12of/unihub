@@ -176,4 +176,4 @@ Design: `claude/STUDY-DESK-DESIGN.md` in the Claude project. Plan: docs/superpow
 - src/lib/ai: models.ts (model per task, prices), policy.ts (what an API error means, when instant is open, "עכשיו / עד הצהריים / עד הבוקר"), run.ts (runs a request; out of credits → pause 3 hours, bad key → pause 6 hours + one notification, busy → waits, 3 instant tries at most), hints.ts, usage.ts. A new kind = a handler in deps.ts + the `kind` check in a migration.
 - The hints tab posts to /api/ai/run (the work happens in after(), maxDuration 300) and looks for the result every 5 seconds. The push tick resumes one request nobody ran.
 - Scheduled fallback: docs/scheduled-tasks.md, "AI request list".
-- Settings → AI: cost per day (chart), month total, forecast, per-task table, limits. Seen with invented data on /dev/ui.
+- Settings → AI: cost per day (shadcn chart: components/ui/chart, AiCostChart, loaded only when the tab opens), month total, forecast, per-task table, limits. Seen with invented data on /dev/ui.

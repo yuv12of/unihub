@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { getAiUsage, liftToday, retryAi, saveAiSettings } from "@/app/act";
 import type { AiUsage as Data } from "@/app/aiActions";
@@ -7,16 +8,16 @@ import { ChoiceChips } from "@/components/ui/choice-chips";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
-import { KIND_LABEL, type AiKind } from "@/lib/ai/models";
+import { Skeleton } from "@/components/ui/skeleton";
+import { KIND_COLOR, KIND_LABEL } from "@/lib/ai/models";
 import type { Closed } from "@/lib/ai/policy";
-import { dailyBars, forecast, money, monthRange, taskRows, type DayBar } from "@/lib/ai/usage";
+import { dailyBars, forecast, money, monthRange, taskRows } from "@/lib/ai/usage";
 import { addDays } from "@/lib/semester";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "משהו השתבש, נסו שוב");
-const short = (d: string) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
 const FIRST_MONTH = "2026-12";
-/** Colour follows the task, so it stays the same whatever else is on the chart. */
-const COLOR: Record<AiKind, string> = { hints: "var(--c-blue)" };
+/** Recharts is big, so it loads only when this tab opens. */
+const AiCostChart = dynamic(() => import("@/components/AiCostChart"), { ssr: false, loading: () => <Skeleton className="mt-4 h-56 w-full" /> });
 
 const Money = ({ v }: { v: number }) => (
   <bdi dir="ltr" className="tabular-nums">
@@ -168,7 +169,7 @@ export function AiPanel({
             ))}
           </NativeSelect>
         </div>
-        <CostChart bars={dailyBars(rows, from, to)} limit={state.dailyLimit} today={today} />
+        <AiCostChart bars={dailyBars(rows, from, to)} limit={state.dailyLimit} />
 
         {tasks.length > 0 && (
           <table className="mt-5 w-full text-sm">
@@ -185,7 +186,7 @@ export function AiPanel({
               {tasks.map((t) => (
                 <tr key={t.kind} className="border-t border-rule">
                   <th scope="row" className="py-2 text-start font-medium">
-                    <span className="me-1.5 inline-block size-2.5 rounded-sm" style={{ background: COLOR[t.kind] }} aria-hidden="true" />
+                    <span className="me-1.5 inline-block size-2.5 rounded-sm" style={{ background: KIND_COLOR[t.kind] }} aria-hidden="true" />
                     {KIND_LABEL[t.kind]}
                   </th>
                   <td className="tabular-nums">{t.instant}</td>
@@ -267,113 +268,6 @@ export function AiPanel({
           </button>
         </form>
       </section>
-    </div>
-  );
-}
-
-/** Cost per day, stacked by task. The limit is drawn when the bars get near it; until then it's written. */
-export function CostChart({ bars, limit, today }: { bars: DayBar[]; limit: number; today: string }) {
-  const [at, setAt] = useState<string | null>(null);
-  const kinds = (Object.keys(COLOR) as AiKind[]).filter((k) => bars.some((b) => b.byKind[k]));
-  const top = Math.max(...bars.map((b) => b.total));
-  if (!(top > 0)) return <p className="mt-4 rounded-lg bg-bg p-4 text-center text-sm text-ink-soft">אין עלויות בתקופה הזו.</p>;
-
-  const near = limit > 0 && top >= limit / 2;
-  const max = (near ? Math.max(top, limit) : top) * 1.08;
-  const W = 360;
-  const H = 170;
-  const L = 40;
-  const T = 8;
-  const B = 20;
-  const slot = (W - L) / bars.length;
-  const width = Math.min(24, slot - 2);
-  const y = (v: number) => T + (1 - v / max) * (H - T - B);
-  const every = bars.length > 10 ? 5 : 1;
-  const picked = bars.find((b) => b.day === at) ?? null;
-
-  return (
-    <div className="mt-4">
-      <p className="min-h-5 text-sm" aria-live="polite">
-        {picked ? (
-          <>
-            <bdi>{short(picked.day)}</bdi>: <Money v={picked.total} />
-            {kinds.length > 1 &&
-              kinds.filter((k) => picked.byKind[k]).map((k) => (
-                <span key={k} className="text-ink-soft">
-                  {" "}
-                  · {KIND_LABEL[k]} <Money v={picked.byKind[k]!} />
-                </span>
-              ))}
-          </>
-        ) : (
-          <span className="text-ink-soft">
-            {near ? "הקו המקווקו: המגבלה היומית, " : "המגבלה היומית: "}
-            <Money v={limit} />
-          </span>
-        )}
-      </p>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="mt-1 w-full text-ink-soft"
-        style={{ direction: "ltr" }}
-        role="group"
-        aria-label="עלות AI לפי יום"
-        onPointerLeave={() => setAt(null)}
-      >
-        {[top, top / 2].map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={0.18} />
-            <text x={L - 5} y={y(v) + 3.5} textAnchor="end" fontSize={11} fill="currentColor">
-              {money(v)}
-            </text>
-          </g>
-        ))}
-        {bars.map((b, i) => {
-          const x = L + i * slot;
-          let below = 0;
-          return (
-            <g
-              key={b.day}
-              role="img"
-              aria-label={`${short(b.day)}: ${money(b.total)}`}
-              tabIndex={b.total > 0 ? 0 : undefined}
-              onPointerEnter={() => setAt(b.day)}
-              onPointerDown={() => setAt(b.day)}
-              onFocus={() => setAt(b.day)}
-              onBlur={() => setAt(null)}
-              className="outline-none"
-            >
-              {/* the whole column answers, not just the bar */}
-              <rect x={x} y={T} width={slot} height={H - T - B} fill="currentColor" fillOpacity={at === b.day ? 0.08 : 0} />
-              {kinds.map((k) => {
-                const v = b.byKind[k];
-                if (!v) return null;
-                const y1 = y(below);
-                below += v;
-                const h = Math.max(y1 - y(below) - (below < b.total ? 2 : 0), 1.5);
-                return <rect key={k} x={x + (slot - width) / 2} y={y1 - h} width={width} height={h} rx={Math.min(3, h / 2)} fill={COLOR[k]} />;
-              })}
-              {(i % every === 0 || b.day === today) && !(b.day !== today && Math.abs(bars.findIndex((z) => z.day === today) - i) < every / 2) && (
-                <text x={i === bars.length - 1 ? W : x + slot / 2} y={H - 5} textAnchor={i === bars.length - 1 ? "end" : "middle"} fontSize={11} fill="currentColor" fontWeight={b.day === today ? 700 : 400}>
-                  {short(b.day)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        <line x1={L} x2={W} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.4} />
-        {near && <line x1={L} x2={W} y1={y(limit)} y2={y(limit)} stroke="var(--bad)" strokeWidth={1.5} strokeDasharray="5 4" pointerEvents="none" />}
-      </svg>
-      {kinds.length > 1 && (
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
-          {kinds.map((k) => (
-            <li key={k} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: COLOR[k] }} aria-hidden="true" />
-              {KIND_LABEL[k]}
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

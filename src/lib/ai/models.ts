@@ -11,6 +11,8 @@ export interface Usage {
 
 export const MODELS: Record<AiKind, ModelId> = { hints: "claude-sonnet-5-6" };
 export const KIND_LABEL: Record<AiKind, string> = { hints: "רמזים" };
+/** Colour follows the task, so it stays the same whatever else is on the chart. */
+export const KIND_COLOR: Record<AiKind, string> = { hints: "var(--c-blue)" };
 
 type Price = Usage;
 /** USD per million tokens (platform.claude.com/docs/en/about-claude/pricing, 22.12.2026). */
