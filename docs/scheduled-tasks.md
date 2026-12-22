@@ -480,6 +480,10 @@ from practice_questions q join practice_units u on u.id = q.unit_id where q.sour
 
 ## Checked assignment notes (step 9 for the 05:25 task)
 
+**In the 05:25 task since 22.12.2026** (as step 9; the closing report is step 10). The live text differs a little from the
+one below: up to 3 files a run, unreadable words are written as [לא קריא], and a file that is only the question sheet is
+marked failed.
+
 Needs migration `0049_checked_assignments.sql` (tables `checked_assignments`, `checked_notes`). Spec:
 `docs/superpowers/specs/2026-12-09-checked-assignments-design.md`.
 
@@ -647,7 +651,8 @@ never written: the site works it out from `result`.
       and go back to a.
    d. Judge every part in sheet_parts (when it is empty: every part of the sheet, keys like "1", "2א", "3ב(1)"). Work the question out first, find the answer anywhere in the solution, and follow it line by line. Verdicts: 'right' (a different or shorter correct method is right; style doesn't matter), 'problem' (it would cost points), 'missing' (no attempt anywhere), 'unclear' (you can't read enough; use it whenever a mistake may be your misreading). A wrong accusation hurts as much as a missed mistake.
       For a problem: at most 4 per part, the most costly first; kind 'wrong' | 'gap' | 'citation' | 'slip' | 'notation'; page; the student's line as written; lost = percent of the part's points it probably costs (slip 5-20, missing justification at the heart of a proof 30-60).
-      Then judge every part that isn't 'right' or 'unclear' again from the start, as if you hadn't seen your first verdict. Both times the same problem: state 'problem', low and high = the smaller and larger total lost. Both times missing: state 'missing', low 100, high 100. Otherwise state 'look', low 0, high = the larger total. right: 0, 0. unclear: 0, 100.
+      Correct mathematics is not enough for 'right'. It is also a 'gap', usually 10-30, when: something the question asks for isn't given in the form it asks for (a condition left to solve instead of the list of values, "infinitely many solutions" instead of the general solution); a result appears without how it was found, when the question asks to find it; a procedure is carried out and a conclusion drawn without saying why the procedure answers the question. Report these only when the question really asks for it or the reader really can't tell.
+      Then judge EVERY part again from the start, the ones you called 'right' included, as a strict grader who hasn't seen your first verdict. Both times the same problem: state 'problem', low and high = the smaller and larger total lost. Both times missing: state 'missing', low 100, high 100. A problem found only once: state 'look', low 0, high = the larger total. right both times: 0, 0. unclear: 0, 100.
    e. A comment is Hebrew, 1-2 sentences, plain-text math: the kind of problem, and a question that lets the student find it. Never the corrected line, the missing step, the right value, the final answer, a counterexample, a theorem to use, or which way a yes/no question comes out. Reread each one for that before saving.
    f. Save:
       delete from public.proof_review_comments where review_id = '<review_id>' and user_id = '<uid>';
