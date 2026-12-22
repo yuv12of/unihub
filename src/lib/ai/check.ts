@@ -50,10 +50,15 @@ You are told which parts to check. Judge only those, each one on its own:
 1. Read the question on the sheet and work it out for yourself first.
 2. Find the student's answer. Look through the whole solution before deciding that a part has no answer: parts may be out of order, or continue on a later page.
 3. Follow the argument line by line and decide:
-- "right": the answer and its reasoning hold. A different correct method, a shorter correct proof, or a routine step that isn't spelled out is right. Style, neatness and length don't matter.
+- "right": the answer and its reasoning hold. A different correct method or a shorter correct proof is right, and routine arithmetic needn't be spelled out. Style, neatness and length don't matter.
 - "problem": something would cost points. Name it in problems.
 - "missing": there is no attempt at this part anywhere in the solution.
 - "unclear": you can't read enough of it to judge. Use this whenever a possible mistake may be your misreading of the handwriting. Never call a line wrong because it is hard to read.
+Correct mathematics is not enough for "right". A grader here also takes points off, as a "gap", when:
+- Something the question asks for isn't given, or isn't given in the form it asks for: list every request in the question (find, determine for which values, write the general solution, justify, give two ways) and find each one in the answer. A condition left for the reader to solve isn't a list of values, and "there are infinitely many solutions" isn't the solution.
+- A result appears without how it was found: coefficients, an example or a value that is only stated or only verified, when the question asks to find it.
+- The method isn't explained: a procedure is carried out (such as row-reducing vectors) and a conclusion drawn, without saying why the procedure answers the question.
+These usually cost 10 to 30 percent of the part. Report them only when the question really asks for it or the reader really can't tell.
 Being wrongly told that a correct part is wrong hurts the student as much as a missed mistake. Before you report a problem, check that it really is one: recompute it, and look for the place where the student deals with it.
 
 problems: at most 4 for a part, the most costly first. If a part goes wrong at an early line, report that line and don't list what follows from it.
@@ -78,7 +83,7 @@ This task involves multistep reasoning. Think carefully before responding. A par
 Return every part you were asked about exactly once, with the key you were given. For "right", "missing" and "unclear", problems is empty.`;
 
 /** The second look reads the same solution as a different grader would, so the two don't miss the same things. */
-const STRICT = "Read this as the strict grader who decides where points come off. For every part ask: is each condition of each theorem checked, is every case handled, is every claim explained, is every computation right when you redo it, is everything the question asks for answered? Still report only what a fair grader would really take points off for.\n";
+const STRICT = "Read this as the strict grader who decides where points come off. For every part ask: is each condition of each theorem checked, is every case handled, is every claim explained, is every computation right when you redo it, is each thing the question asks for written out as a final answer, does the student say how each result was found and why the method answers the question? Still report only what a fair grader would really take points off for.\n";
 
 const SCHEMA = {
   type: "object",

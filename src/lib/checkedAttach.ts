@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkFilePath, planAttach, type CheckedStatus } from "@/lib/checked";
+import { checkFilePath, isTheSheet, planAttach, type CheckedStatus } from "@/lib/checked";
 import { semester } from "@/lib/semester";
 import { BUCKET, WEEK, sheetForTask } from "@/lib/sheetLink";
 import { adminClient } from "@/lib/supabase/admin";
@@ -16,6 +16,8 @@ export async function attachChecked(supabase: SupabaseClient, userId: string, co
   const path = String(file?.path ?? "");
   const bad = checkFilePath(userId, code, path);
   if (bad) throw new Error(bad);
+  const { data: sheets } = await supabase.from("assignment_files").select("name").match({ user_id: userId, course_code: code, semester: semester.semester, n, kind: "sheet" });
+  if (isTheSheet(file.name, (sheets ?? []).map((s) => String(s.name)))) throw new Error("זה דף המטלה, לא המטלה הבדוקה. באופל הקובץ הבדוק נמצא תחת ״משוב״.");
   const admin = adminClient();
   if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
   const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, WEEK);
