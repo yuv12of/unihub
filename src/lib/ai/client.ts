@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { ModelId, Usage } from "@/lib/ai/models";
+import type { DocxBlock } from "@/lib/docxText";
 
 /** One focused question to Claude, answered as JSON. The only file that reads ANTHROPIC_API_KEY. */
 export interface Ask {
@@ -8,8 +9,9 @@ export interface Ask {
   system: string;
   /** a signed link; Claude's servers fetch the PDF themselves */
   pdfUrl?: string;
-  /** several PDFs instead, in this order. They are cached for 5 minutes, for calls with the same system and schema */
+  /** several documents instead, in this order: links to PDFs, then text and pictures. They are cached for 5 minutes, for calls with the same system and schema */
   pdfUrls?: string[];
+  parts?: DocxBlock[];
   /** how hard to think; the model's default when left out. Thinking counts toward maxTokens */
   effort?: "low" | "medium" | "high";
   text: string;
@@ -37,6 +39,7 @@ interface Reply {
 }
 type Sdk = { messages: { create: (body: Anthropic.MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal; timeout?: number }) => PromiseLike<unknown> } };
 const WAIT = 270_000;
+const CACHED = { cache_control: { type: "ephemeral" as const } };
 
 export function makeClaude(sdk: Sdk): Claude {
   return async (a) => {
@@ -51,7 +54,10 @@ export function makeClaude(sdk: Sdk): Claude {
           content: [...urls.map((url, i) => ({
               type: "document" as const,
               source: { type: "url" as const, url },
-              ...(a.pdfUrls && i === urls.length - 1 && { cache_control: { type: "ephemeral" as const } }),
+              ...(a.pdfUrls && !a.parts?.length && i === urls.length - 1 && CACHED),
+            })), ...(a.parts ?? []).map((p, i, all) => ({
+              ...("text" in p ? { type: "text" as const, text: p.text } : { type: "image" as const, source: { type: "base64" as const, media_type: p.image.mediaType, data: p.image.data } }),
+              ...(i === all.length - 1 && CACHED),
             })), { type: "text" as const, text: a.text }],
         },
       ],
