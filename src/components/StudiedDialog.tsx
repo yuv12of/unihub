@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { Toggle } from "@/components/ui/toggle";
 import { duration } from "@/lib/time";
 
 const LENGTHS = [30, 45, 60, 90, 120];
@@ -24,9 +25,9 @@ export function StudiedDialog({ title, planned, onClose, onSave }: { title: stri
       >
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           {[...new Set([...LENGTHS, planned])].filter((m) => m > 0).sort((a, b) => a - b).map((m) => (
-            <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setText(String(m))} className="chip text-sm">
+            <Toggle variant="chip" key={m} pressed={minutes === m} onPressedChange={() => setText(String(m))} className="text-sm">
               {duration(m)}
-            </button>
+            </Toggle>
           ))}
         </div>
         <label className="mt-4 flex items-center gap-2 text-sm">

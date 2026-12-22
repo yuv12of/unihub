@@ -106,7 +106,7 @@ export function SessionToggle({
           <Icon name="check" className="size-4" />
           בוצע
         </button>
-        <button type="button" onClick={() => setAsking(true)} className="btn-ghost px-2" aria-label={`בוצע, אבל בזמן אחר: ${title}`} title="למדתי זמן אחר">
+        <button type="button" onClick={() => setAsking(true)} className="btn-ghost px-2" aria-label={`בוצע, אבל בזמן אחר: ${title}`}>
           <Icon name="timer" className="size-4" />
           זמן אחר
         </button>
