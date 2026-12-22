@@ -194,7 +194,10 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
             <p>הבקשה נרשמה, והתוצאה תחכה כאן {WHEN_LABEL[state?.ai?.when ?? "morning"]}.</p>
           )}
           {r.stale && <p className="text-ink-soft">הפתרון ב־Notability השתנה מאז ההעלאה.</p>}
-          {upload("להחליף בגרסה חדשה")}
+          <div className="flex flex-wrap gap-2">
+            {state?.ai?.when !== "now" && submitted("לנסות שוב עם מה שהגשתי")}
+            {upload("להחליף בגרסה חדשה")}
+          </div>
         </div>
       )}
 

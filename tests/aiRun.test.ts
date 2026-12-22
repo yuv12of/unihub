@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BadAnswer, type Claude } from "@/lib/ai/client";
+import { BadAnswer, Refused, type Claude } from "@/lib/ai/client";
 import { AI_DEFAULTS, type AiState } from "@/lib/ai/policy";
 import { Unreadable, resumeWaiting, runRequest, type AiRequest, type CallRow, type Handler, type Store } from "@/lib/ai/run";
 
@@ -64,6 +64,13 @@ describe("runRequest", () => {
     expect(w.log.calls).toEqual([expect.objectContaining({ userId: "u1", requestId: "r1", kind: "hints", model: "claude-sonnet-5-6", usage, ok: true })]);
     expect(w.log.calls[0].costUsd).toBeCloseTo(COST);
     expect(w.log.notes).toEqual([]);
+  });
+  it("a refusal is final: it isn't paid for three times", async () => {
+    const w = world({ ask: fail(new Refused("refused: x", usage)) });
+    expect(await runRequest("r1", w.deps)).toBe("failed");
+    expect(w.row.status).toBe("failed");
+    expect(w.log.calls).toEqual([expect.objectContaining({ ok: false })]);
+    expect(w.log.error).toContain("סירב");
   });
   it("tells me when the answer came more than 2 minutes after I asked", async () => {
     const w = world({ ageMs: 121_000 });

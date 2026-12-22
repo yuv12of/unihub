@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BadAnswer, makeClaude, type Ask } from "@/lib/ai/client";
+import { BadAnswer, Refused, makeClaude, type Ask } from "@/lib/ai/client";
 
 const ask: Ask = { model: "claude-sonnet-5-6", system: "rules", pdfUrl: "https://x.test/a.pdf", text: "go", schema: { type: "object" }, maxTokens: 500 };
 const usage = { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: null };
@@ -48,6 +48,16 @@ describe("makeClaude", () => {
       { type: "image", source: { type: "base64", media_type: "image/png", data: "AAA=" }, cache_control: { type: "ephemeral" } },
       { type: "text", text: "go" },
     ]);
+  });
+  it("turns thinking on only when asked, and tells a refusal and its reason apart from a bad answer", async () => {
+    const { create, claude } = sdk({});
+    await claude({ ...ask, think: true });
+    await claude(ask);
+    expect(create.mock.calls[0][0]).toMatchObject({ thinking: { type: "adaptive" } });
+    expect(create.mock.calls[1][0]).not.toHaveProperty("thinking");
+    const e = await sdk({ stop_reason: "refusal", content: [], stop_details: { category: "reasoning_extraction", explanation: "why" } }).claude(ask).catch((x) => x);
+    expect(e).toBeInstanceOf(Refused);
+    expect(e.message).toContain("reasoning_extraction");
   });
   it("skips thinking blocks", async () => {
     const { claude } = sdk({ content: [{ type: "thinking", thinking: "…" }, { type: "text", text: '{"a":2}' }] });
