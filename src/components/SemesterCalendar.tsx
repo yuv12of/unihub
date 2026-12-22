@@ -24,6 +24,7 @@ import type { MeetingOriginal } from "@/lib/eventEdit";
 import { Icon } from "@/components/Icon";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import type { SessionCut } from "@/lib/planner";
+import { StudiedDialog } from "@/components/StudiedDialog";
 import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
 import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
@@ -45,6 +46,8 @@ export interface CalItem {
   start?: string; // "18:00"
   end?: string;
   minutes?: number;
+  /** minutes really studied, when marked done */
+  studied?: number;
   done?: boolean;
   sessionKey?: string;
   status?: "done" | "skipped";
@@ -636,7 +639,7 @@ function MonthGrid({
           const study = list.filter(
             (x) => x.kind === "study" && (d < today ? x.status === "done" : x.status !== "skipped"),
           );
-          const studyMin = study.reduce((s, x) => s + (x.minutes ?? 0), 0);
+          const studyMin = study.reduce((s, x) => s + (x.studied ?? x.minutes ?? 0), 0);
           const holiday = list.some((x) => x.holiday);
           return (
             <button
@@ -669,7 +672,7 @@ function MonthGrid({
                   Object.values(
                     study.reduce<Record<string, { short: string; color: string; min: number }>>((m, s) => {
                       const k = s.short ?? s.color;
-                      m[k] = { short: s.short ?? "לימוד", color: s.color, min: (m[k]?.min ?? 0) + (s.minutes ?? 0) };
+                      m[k] = { short: s.short ?? "לימוד", color: s.color, min: (m[k]?.min ?? 0) + (s.studied ?? s.minutes ?? 0) };
                       return m;
                     }, {}),
                   ).map((g) => (
@@ -1286,6 +1289,7 @@ function DayPanel({
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<CalItem | null>(null);
   const [planning, setPlanningRaw] = useState(false);
   const [range, setRange] = useState({ from: date, to: date });
   const setPlanning = (v: boolean) => {
@@ -1324,6 +1328,15 @@ function DayPanel({
         </p>
       ) : (
         isOff && <p className="mt-1 text-sm">יום מנוחה: בלי לימוד, והרצפים נשמרים.</p>
+      )}
+
+      {asking && (
+        <StudiedDialog
+          title={asking.label}
+          planned={asking.minutes ?? 0}
+          onClose={() => setAsking(null)}
+          onSave={(m) => run(() => setSessionStatus(asking.sessionKey!, "done", m))}
+        />
       )}
 
       {editable && unmarked.length > 1 && (
@@ -1398,6 +1411,15 @@ function DayPanel({
                         >
                           בוצע
                         </button>
+                        {it.date <= today && (
+                          <button
+                            type="button"
+                            onClick={() => setAsking(it)}
+                            className="rounded-full border border-rule px-2.5 py-1 hover:border-ink"
+                          >
+                            זמן אחר
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>

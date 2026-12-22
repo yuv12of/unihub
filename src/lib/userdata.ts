@@ -202,6 +202,8 @@ export interface UserPlan {
   prefs: StudyPrefs;
   events: UserEvent[];
   status: Record<string, "done" | "skipped">;
+  /** session key → minutes really studied, for sessions marked done */
+  studied: Record<string, number>;
   plan: Plan;
   /** what was planned on the last two weeks' days (from `from` on), marked or not: the calendar shows it */
   pastSessions: (from?: string) => Session[];
@@ -235,13 +237,14 @@ export async function getUserPlan(today: string): Promise<UserPlan> {
     getOffDays(),
   ]);
   const status = Object.fromEntries(rows.map((r) => [r.session_key, r.status]));
+  const studied = Object.fromEntries(rows.filter((r) => r.status === "done" && r.minutes != null).map((r) => [r.session_key, r.minutes!]));
   const routines = allRoutines.filter((r) => r.role !== "pending" && r.active);
   const logs = allLogs.filter((l) => l.user_id === me);
   const rest = await restFor(prefs.jewish, addDays(today, -60), addDays(today, 240));
   const allOff = [...offDays, ...rest.offDays];
   const input = { today, prefs, progress, exams, events, rows, courses: base, routines, offDays: allOff, extraBusy: rest.busy };
   const plan = planFor(input);
-  return { pastSessions: (from) => pastSessionsFor(input, plan, from), progress, exams, prefs, events, status, plan, courses: coursesFor(progress, base), routines, logs, allLogs, me, offDays: allOff, manualOff: offDays };
+  return { pastSessions: (from) => pastSessionsFor(input, plan, from), progress, exams, prefs, events, status, studied, plan, courses: coursesFor(progress, base), routines, logs, allLogs, me, offDays: allOff, manualOff: offDays };
 }
 
 export async function getIngestToken(): Promise<string | null> {
