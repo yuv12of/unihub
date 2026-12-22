@@ -106,8 +106,8 @@ export default function PrivacyPage() {
             <b>Storage:</b> Supabase (Frankfurt, EU) and Vercel hosting, over HTTPS, with per-user access rules in the database.
           </li>
           <li>
-            <b>AI:</b> automatic mail summaries and practice cards run only for the administrator&apos;s own account; other
-            users&apos; data is not sent to AI services.
+            <b>AI:</b> AI features run only for the administrator&apos;s own account. That account&apos;s study files, such as
+            assignment sheets, are sent to Anthropic&apos;s Claude. Other users&apos; data is not sent to AI services.
           </li>
           <li>
             <b>Deletion:</b> email{" "}

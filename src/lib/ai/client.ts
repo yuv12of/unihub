@@ -1,0 +1,73 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import type { ModelId, Usage } from "@/lib/ai/models";
+
+/** One focused question to Claude, answered as JSON. The only file that reads ANTHROPIC_API_KEY. */
+export interface Ask {
+  model: ModelId;
+  system: string;
+  /** a signed link; Claude's servers fetch the PDF themselves */
+  pdfUrl?: string;
+  text: string;
+  schema: Record<string, unknown>;
+  maxTokens: number;
+  /** how long the caller can wait, retries included */
+  waitMs?: number;
+}
+export type Claude = (a: Ask) => Promise<{ data: unknown; usage: Usage }>;
+
+/** Claude answered, and it cost money, but the answer can't be used (cut short, refused, not JSON). */
+export class BadAnswer extends Error {
+  constructor(
+    why: string,
+    public usage: Usage,
+  ) {
+    super(why);
+  }
+}
+
+interface Reply {
+  stop_reason: string | null;
+  content: { type: string; text?: string }[];
+  usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null };
+}
+type Sdk = { messages: { create: (body: Anthropic.MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal; timeout?: number }) => PromiseLike<unknown> } };
+const WAIT = 270_000;
+
+export function makeClaude(sdk: Sdk): Claude {
+  return async (a) => {
+    const r = (await sdk.messages.create({
+      model: a.model,
+      max_tokens: a.maxTokens,
+      system: [{ type: "text", text: a.system, cache_control: { type: "ephemeral" } }],
+      messages: [
+        {
+          role: "user",
+          content: [...(a.pdfUrl ? [{ type: "document" as const, source: { type: "url" as const, url: a.pdfUrl } }] : []), { type: "text" as const, text: a.text }],
+        },
+      ],
+      output_config: { format: { type: "json_schema", schema: a.schema } },
+    }, { signal: AbortSignal.timeout(a.waitMs ?? WAIT), timeout: (a.waitMs ?? WAIT) + 60_000 })) as Reply;
+    const usage: Usage = {
+      input: r.usage.input_tokens,
+      output: r.usage.output_tokens,
+      cacheWrite: r.usage.cache_creation_input_tokens ?? 0,
+      cacheRead: r.usage.cache_read_input_tokens ?? 0,
+    };
+    if (r.stop_reason !== "end_turn") throw new BadAnswer(`stopped: ${r.stop_reason}`, usage);
+    const text = r.content.map((c) => (c.type === "text" ? (c.text ?? "") : "")).join("");
+    try {
+      return { data: JSON.parse(text) as unknown, usage };
+    } catch {
+      throw new BadAnswer("not JSON", usage);
+    }
+  };
+}
+
+/** Null when the key isn't set: requests then simply wait for the scheduled task. */
+export function claude(): Claude | null {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  // The SDK retries busy errors twice by itself. It would also re-send after its own timeout, and pay
+  // again, so our signal always gives up first.
+  return apiKey ? makeClaude(new Anthropic({ apiKey, maxRetries: 2 })) : null;
+}

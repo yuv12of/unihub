@@ -1,0 +1,40 @@
+import { describe, expect, it, vi } from "vitest";
+import { BadAnswer, makeClaude, type Ask } from "@/lib/ai/client";
+
+const ask: Ask = { model: "claude-sonnet-5-6", system: "rules", pdfUrl: "https://x.test/a.pdf", text: "go", schema: { type: "object" }, maxTokens: 500 };
+const usage = { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: null };
+const sdk = (r: object) => {
+  const create = vi.fn(async (_body: unknown) => ({ usage, stop_reason: "end_turn", content: [{ type: "text", text: '{"a":1}' }], ...r }));
+  return { create, claude: makeClaude({ messages: { create } }) };
+};
+
+describe("makeClaude", () => {
+  it("sends cached rules, the PDF before the text, and the schema", async () => {
+    const { create, claude } = sdk({});
+    const r = await claude(ask);
+    expect(r).toEqual({ data: { a: 1 }, usage: { input: 10, output: 5, cacheWrite: 3, cacheRead: 0 } });
+    expect(create.mock.calls[0][0]).toMatchObject({
+      model: "claude-sonnet-5-6",
+      max_tokens: 500,
+      system: [{ type: "text", text: "rules", cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: [{ type: "document", source: { type: "url", url: "https://x.test/a.pdf" } }, { type: "text", text: "go" }] }],
+      output_config: { format: { type: "json_schema", schema: { type: "object" } } },
+    });
+  });
+  it("gives up at the caller's limit, which comes before the SDK's own timeout (that one would send it again)", async () => {
+    const { create, claude } = sdk({});
+    await claude({ ...ask, waitMs: 5000 });
+    const o = (create.mock.calls[0] as unknown[])[1] as { signal: AbortSignal; timeout: number };
+    expect(o.signal).toBeInstanceOf(AbortSignal);
+    expect(o.timeout).toBeGreaterThan(5000);
+  });
+  it("skips thinking blocks", async () => {
+    const { claude } = sdk({ content: [{ type: "thinking", thinking: "…" }, { type: "text", text: '{"a":2}' }] });
+    expect((await claude(ask)).data).toEqual({ a: 2 });
+  });
+  it.each([{ stop_reason: "max_tokens" }, { stop_reason: "refusal" }, { content: [{ type: "text", text: "sorry" }] }, { content: [] }])("a cut, refused or non-JSON answer is a BadAnswer that still carries its cost: %o", async (r) => {
+    const e = await sdk(r).claude(ask).catch((x) => x);
+    expect(e).toBeInstanceOf(BadAnswer);
+    expect(e.usage).toEqual({ input: 10, output: 5, cacheWrite: 3, cacheRead: 0 });
+  });
+});

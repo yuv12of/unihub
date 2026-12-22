@@ -3,6 +3,7 @@ import { Disclosure } from "@/components/Disclosure";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { resetFeed, resetIngestToken, saveExams, saveJewish, savePrefs } from "@/app/actions";
+import { AiUsage } from "@/components/AiUsage";
 import { Tabs } from "@/components/Fold";
 import { ModuleSwitches } from "@/components/ModuleParts";
 import { ActionForm } from "@/components/ActionForm";
@@ -427,6 +428,7 @@ async function Settings() {
               </section>
             ),
           },
+          ...(me?.is_admin ? [{ key: "ai", label: "AI", panel: <AiUsage /> }] : []),
           {
             key: "music",
             label: "מוזיקה",

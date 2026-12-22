@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { AiPanel } from "@/components/AiUsage";
 import { MathText } from "@/components/MathText";
 import { QuickLog } from "@/components/QuickLog";
 import { SessionEditor } from "@/components/SessionEditor";
@@ -17,6 +18,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Fold, Tabs } from "@/components/Fold";
+import type { UsageRow } from "@/lib/ai/usage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -56,6 +58,15 @@ function Row({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
+
+/** Invented costs, for looking at the chart. */
+const AI_ROWS: UsageRow[] = [0.4, 0, 0.9, 1.3, 0, 0, 0.2, 0.7, 1.9, 0.3, 0, 0.6, 0.1, 0, 1.1, 0.8, 0.004, 0, 0.5, 1.4, 0.2, 2.05].map((cost, i) => ({
+  day: `2026-12-${String(i + 1).padStart(2, "0")}`,
+  kind: "hints",
+  route: cost ? "instant" : "scheduled",
+  requests: cost ? 3 : 1,
+  cost,
+}));
 
 const BODY = "זמן הלימוד הבא: פרק 3, מציאת ערך עצמי של A כאשר det(A - λI) = 0.";
 
@@ -214,6 +225,22 @@ export function Gallery() {
         </Tooltip>
         <Skeleton className="h-10 w-40" />
       </Row>
+      <section className="mt-8">
+        <h2 className="section-title mb-3">AI: שימוש ועלות (נתונים מומצאים)</h2>
+        <AiPanel
+          data={{
+            month: "2026-12",
+            today: "2026-12-22",
+            rows: AI_ROWS,
+            state: { instantOn: true, dailyLimit: 2, monthlyLimit: 40, liftDate: null, pausedReason: null, retryAt: null },
+            gate: { instant: false, why: "daily" },
+          }}
+          onMonth={() => {}}
+          onSave={async () => {}}
+          onLift={async () => {}}
+          onRetry={async () => {}}
+        />
+      </section>
       <section className="mt-8 grid gap-6">
         <Tabs
           id="dev-ui"

@@ -168,3 +168,12 @@ Recon with the owner signed in (lib/opal header has the details): Opal's mod/oui
 - Delete a session: study_prefs.moves["<date>|cut|<start>"] = {date,start,minutes,deleted:true}; a hand-moved one is "<planned key>|cut" with key. Matched by time, not key, because the course in a slot changes from day to day. The planner places it, then drops it: the hour stays free, the rest of the day is unchanged, the work goes to other days. setSessionCut(cut, deleted) in app/planMoveActions.ts; undo = false.
 - Moved to a later day (fixed 22.12): once its planned day passed, buildPlan rebuilds the session from its key (`carried`, sessionFromKey) and counts its minutes as planned work. Hours marked on it still count on the planned day (the key's date).
 - "זמן אחר" (StudiedDialog) on past sessions: marks done with the minutes really studied; UserPlan.studied = minutes per done key, shown in the calendar when they differ.
+
+## STUDY DESK, PART 1: INSTANT HINTS (22.12.2026, migration 0051 APPLIED 22.12)
+Design: `claude/STUDY-DESK-DESIGN.md` in the Claude project. Plan: docs/superpowers/plans/2026-12-22-study-desk-1-requests.md.
+- Replaces the decision "no Claude API key": the owner's Max plan has monthly API credits. ANTHROPIC_API_KEY (Vercel, Production + Preview, sensitive) is read only in src/lib/ai/client.ts. Owner only, and OFF until turned on in Settings → AI.
+- ai_requests (one row per request, saved before anything runs), ai_calls (tokens and list price per call), ai_state (switch, $2 a day / $40 a month, pause). ai_claim / ai_finish: one worker at a time, a claim runs out after 10 minutes.
+- src/lib/ai: models.ts (model per task, prices), policy.ts (what an API error means, when instant is open, "עכשיו / עד הצהריים / עד הבוקר"), run.ts (runs a request; out of credits → pause 3 hours, bad key → pause 6 hours + one notification, busy → waits, 3 instant tries at most), hints.ts, usage.ts. A new kind = a handler in deps.ts + the `kind` check in a migration.
+- The hints tab posts to /api/ai/run (the work happens in after(), maxDuration 300) and looks for the result every 5 seconds. The push tick resumes one request nobody ran.
+- Scheduled fallback: docs/scheduled-tasks.md, "AI request list".
+- Settings → AI: cost per day (shadcn chart: components/ui/chart, AiCostChart, loaded only when the tab opens), month total, forecast, per-task table, limits. Seen with invented data on /dev/ui.
