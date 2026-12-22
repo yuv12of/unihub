@@ -109,6 +109,13 @@ export function mistakeLog(
 
 // ---------- attaching the checked file ----------
 
+const bare = (name: string) => name.trim().replace(/\.pdf$/i, "").replace(/[\s_]+/g, " ").toLowerCase();
+/**
+ * The "checked" file is really the question sheet: what the first version of the bookmark picked on Opal,
+ * because the marked-up file isn't an ordinary link there.
+ */
+export const isTheSheet = (fileName: string | null | undefined, sheetNames: string[]): boolean => !!fileName && sheetNames.some((s) => bare(s) === bare(fileName));
+
 /** Null when the uploaded path is mine, of this course and semester, and a PDF; else the Hebrew error. */
 export function checkFilePath(userId: string, code: string, path: string): string | null {
   if (!path.startsWith(`${userId}/${code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) return "נתיב לא תקין";

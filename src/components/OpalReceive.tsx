@@ -28,6 +28,8 @@ export function OpalReceive({
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "waiting" });
   const [noOpener, setNoOpener] = useState(false);
+  /** Opal's side never said hello: the bookmark was saved before it learned to */
+  const [silent, setSilent] = useState(false);
   const busy = useRef(false);
   const short = (code: string) => mine.find((m) => m.code === code)?.short ?? code;
   const label = (code: string, n: string) => `${typeLabel.file} ${n} ב${short(code)}`;
@@ -59,10 +61,13 @@ export function OpalReceive({
       }
       setPhase({ kind: "done", result, files: got, failed });
     };
+    const quiet = window.setTimeout(() => setSilent(true), 8000);
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== OPAL_ORIGIN || e.source !== opener || !e.data) return;
       const d = e.data as { type?: string; text?: unknown };
       if (d.type === "unihub-hello") {
+        window.clearTimeout(quiet);
+        setSilent(false);
         opener.postMessage({ type: "unihub-ready", courses, have }, OPAL_ORIGIN);
       } else if (d.type === "unihub-progress" && typeof d.text === "string" && !busy.current) {
         setPhase({ kind: "working", text: d.text.slice(0, 120) });
@@ -76,7 +81,10 @@ export function OpalReceive({
       }
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      window.clearTimeout(quiet);
+      window.removeEventListener("message", onMessage);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -86,6 +94,15 @@ export function OpalReceive({
     <div className="panel mt-6 max-w-xl space-y-4 p-5">
       {noOpener && <p>את הדף הזה פותחים דרך הסימנייה Unihub באופל: נכנסים לאופל, ולוחצים על הסימנייה בכל דף.</p>}
       {!noOpener && phase.kind === "waiting" && <p className="text-ink-soft">מחכה לאופל…</p>}
+      {!noOpener && silent && phase.kind === "waiting" && (
+        <div className="space-y-2" role="alert">
+          <p className="font-medium">הסימנייה שלך ישנה.</p>
+          <p className="text-sm">סימנייה לא מתעדכנת לבד, והגרסה הישנה מביאה את דף המטלה במקום המטלה הבדוקה. מוחקים אותה מהדפדפן ושומרים את החדשה.</p>
+          <Link href="/degree/sync" className="btn-primary">
+            לסימנייה החדשה
+          </Link>
+        </div>
+      )}
       {phase.kind === "working" && <p className="text-ink-soft">{phase.text}</p>}
       {phase.kind === "error" && (
         <p className="text-bad" role="alert">
