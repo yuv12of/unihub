@@ -1,7 +1,7 @@
 "use client";
 
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Named = { "aria-label"?: string; children?: ReactNode };
 
@@ -15,10 +15,13 @@ export function IconTip({ label, children }: { label?: string; children: ReactEl
   // words or numbers count as a visible name; a lone glyph like ✕ or ‹ doesn't
   const hasText = Children.toArray(child.props.children).some((c) => (typeof c === "string" || typeof c === "number") && /[\p{L}\p{N}]/u.test(String(c)));
   const trigger = isValidElement<Named>(child) && !child.props["aria-label"] && !hasText ? cloneElement(child, { "aria-label": label }) : child;
+  // its own provider, so it works on any page (and in tests), not only under the app layout
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
