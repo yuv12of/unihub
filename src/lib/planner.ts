@@ -383,6 +383,25 @@ export function buildPlan({
       return shared * 2 >= s.minutes; // a new event may have shifted the plan a little since
     });
 
+  // Moved to a later day, and the planned day has passed: the plan starts today, so it would no longer
+  // come up with these on its own. They keep their key, and their time counts as planned work.
+  const carried: Session[] = [];
+  for (const [key, m] of Object.entries(prefs.moves ?? {})) {
+    if (m.deleted || cutKeys.has(key) || key.slice(0, 10) >= today || m.date < today) continue;
+    const s = sessionFromKey(key, courses);
+    if (!s) continue;
+    const swapped = !!m.code && m.code !== s.courseCode && courses.some((c) => c.code === m.code);
+    const markKey = swapped ? `${s.date}|routine|${m.code}|${swapRef(s)}` : key;
+    const marked = markKey in doneMinutes;
+    const task = s.kind === "routine" ? undefined : tasks.find((t) => t.kind === s.kind && t.courseCode === s.courseCode && (t.kind === "exam" || t.ref === baseRef(s.ref!)));
+    // its assignment was handed in (or the exam is over): nothing left to prepare
+    if (s.kind !== "routine" && !swapped && !marked && !task) continue;
+    carried.push(s);
+    if (marked || skipped.has(markKey)) continue; // done is already credited; skipped goes to other days
+    if (task && !swapped) task.remaining -= m.minutes;
+    weekMinutes.set(weekOf(m.date), (weekMinutes.get(weekOf(m.date)) ?? 0) + m.minutes);
+  }
+
   for (let day = today; day <= horizon; day = addDays(day, 1)) {
     const slot = prefs.availability[String(weekday(day))];
     if (!slot || slot.minutes < MIN_CHUNK || examDays.has(day) || off.has(day)) continue;
@@ -495,6 +514,7 @@ export function buildPlan({
     const kept = sessions.filter((s) => !dropped.has(s) && !cutKeys.has(sessionKey(s)));
     sessions.splice(0, sessions.length, ...kept);
   }
+  sessions.unshift(...carried);
   applyMoves(sessions, prefs.moves, busy, (code) => (courses.some((c) => c.code === code) ? `לימוד שוטף ב${themeOf(courses, code).short}` : null));
 
   const warnings = tasks
@@ -502,6 +522,23 @@ export function buildPlan({
     .map((t) => ({ courseCode: t.courseCode, title: t.title, missingMinutes: t.remaining }));
 
   return { sessions, warnings };
+}
+
+/** The ref a session gets when it's studied for another course instead. */
+const swapRef = (s: Pick<Session, "courseCode" | "ref" | "kind">) => `sw-${s.courseCode}-${s.ref ?? s.kind}`;
+
+/** A planned session rebuilt from its key alone (no times); null when its course or assignment is gone. */
+function sessionFromKey(key: string, courses: Course[]): Session | null {
+  const [date, kind, code, ref] = key.split("|");
+  const course = courses.find((c) => c.code === code);
+  if (!course || !ref) return null;
+  const short = themeOf(courses, code).short;
+  const of = (kind: SessionKind, title: string): Session => ({ date, start: "00:00", end: "00:00", minutes: 0, courseCode: code, kind, title, ref });
+  if (kind === "routine") return of(kind, /^exam\d/.test(ref) ? `חזרה לבחינה ב${short}` : `לימוד שוטף ב${short}`);
+  if (kind === "exam") return of(kind, ref.startsWith("mock") ? `${MOCK_TITLE} ב${short}` : `חזרה לבחינה ב${short}`);
+  if (kind !== "assignment") return null;
+  const a = course.assignments.find((x) => `a${x.n}` === baseRef(ref));
+  return a ? of(kind, `הכנה ל${typeLabel[a.type]} ${a.n} ב${course.short}`) : null;
 }
 
 function behind(t: Task, day: string, prefs: StudyPrefs): boolean {
@@ -548,7 +585,7 @@ export function applyMoves(
     const title = m.code && m.code !== s.courseCode ? titleFor?.(m.code) : null;
     if (title) {
       s.fromCode = s.courseCode;
-      s.ref = `sw-${s.courseCode}-${s.ref ?? s.kind}`;
+      s.ref = swapRef(s);
       s.courseCode = m.code!;
       s.kind = "routine";
       s.title = title;

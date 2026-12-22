@@ -18,6 +18,7 @@ import { FocusReader, useFocusDoc, type ReaderDoc } from "@/components/FocusRead
 import { assignmentOf } from "@/lib/agenda";
 import { pace, readHistory, recordFocus, wrapUp } from "@/lib/focusStats";
 import { Icon } from "@/components/Icon";
+import { StudiedDialog } from "@/components/StudiedDialog";
 
 export function SessionToggle({
   sessionKey,
@@ -44,6 +45,7 @@ export function SessionToggle({
   );
   const [, start] = useTransition();
   const [timer, setTimer] = useState(false);
+  const [asking, setAsking] = useState(false);
   const save = (next: "done" | "skipped" | null, studied = minutes) =>
     start(async () => {
       set(next);
@@ -104,10 +106,15 @@ export function SessionToggle({
           <Icon name="check" className="size-4" />
           בוצע
         </button>
+        <button type="button" onClick={() => setAsking(true)} className="btn-ghost px-2" aria-label={`בוצע, אבל בזמן אחר: ${title}`}>
+          <Icon name="timer" className="size-4" />
+          זמן אחר
+        </button>
+        {asking && <StudiedDialog title={title} planned={minutes} onClose={() => setAsking(false)} onSave={(m) => save("done", m)} />}
         <button
           type="button"
           onClick={() => save("skipped")}
-          className="btn-ghost"
+          className="btn-ghost px-2"
         >
           דולג
         </button>

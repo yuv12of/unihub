@@ -38,4 +38,13 @@ describe("yesterday's study in the calendar", () => {
     fireEvent.click(await screen.findByRole("button", { name: "ביטול" }));
     await waitFor(() => expect(calls.cut).toHaveBeenLastCalledWith(cut, false));
   });
+
+  it("marks a session with the time really studied", async () => {
+    show([item("09:00", "10:30", "routine")]);
+    fireEvent.click(screen.getByRole("button", { name: "זמן אחר" }));
+    const input = await screen.findByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "50" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(calls.status).toHaveBeenCalledWith("2026-12-21|routine|20109|routine", "done", 50));
+  });
 });
