@@ -57,6 +57,9 @@ export function hintPart(row: { part: string; topic: string | null; levels: unkn
   return { part: row.part, topic: row.topic?.trim() || null, levels: all.length, open: all.slice(0, n), openedAt: n ? row.revealed_at : null };
 }
 
+/** Parts of the sheet that ended up without hints. */
+export const missingParts = (asked: string[], got: string[]) => asked.filter((p) => !got.includes(p));
+
 export interface HintLogLine {
   n: string;
   part: string;
