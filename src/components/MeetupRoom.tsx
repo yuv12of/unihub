@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -323,10 +324,10 @@ function Notes({ data, now, live, body, setBody }: { data: MeetupData; now: numb
     <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-rule p-2">
         {live && data.start && (
-          <button type="button" onClick={() => insert(`${stamp(data.start!, now)} `, true)} className="chip text-sm" title="סימון זמן: אותו סימון מוצא את המקום בהקלטה">
+          <IconTip label="סימון זמן: אותו סימון מוצא את המקום בהקלטה"><button type="button" onClick={() => insert(`${stamp(data.start!, now)} `, true)} className="chip text-sm">
             <Icon name="timer" className="size-4" />
             זמן
-          </button>
+          </button></IconTip>
         )}
         <button type="button" onClick={() => insert(`${MARK_Q} `, true)} className="chip text-sm">
           {MARK_Q} לא הבנתי

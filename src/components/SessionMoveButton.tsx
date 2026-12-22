@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { SessionCut } from "@/lib/planner";
@@ -22,15 +23,15 @@ export function SessionMoveButton(props: {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <>
-      <button
+      <IconTip label="שינוי זמן או קורס"><button
         type="button"
         onClick={() => setOpen(true)}
         className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-bg hover:text-ink [@media(pointer:coarse)]:size-11"
         aria-label={`שינוי מפגש: ${props.title}`}
-        title="שינוי זמן או קורס"
+       
       >
         <Icon name="pencil" className="size-4" />
-      </button>
+      </button></IconTip>
       {open && <SessionEditor {...props} onClose={() => setOpen(false)} onDone={setMsg} />}
       {msg && (
         <span className="sr-only" role="status">

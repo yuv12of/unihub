@@ -1,4 +1,5 @@
 "use client";
+import { IconTip } from "@/components/IconTip";
 import { Toggle } from "@/components/ui/toggle";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { durationShort } from "@/lib/time";
@@ -1439,15 +1440,15 @@ function DayPanel({
                 )}
                 {editable && it.meeting && it.eventId && (
                   <div className="mt-1.5 flex gap-2 text-xs">
-                    <button
+                    <IconTip label="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"><button
                       type="button"
                       onClick={() => onEdit(it)}
-                      title="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"
+                     
                       className="inline-flex items-center gap-1 rounded-full border border-rule px-2.5 py-1 hover:border-ink"
                     >
                       <Icon name="pencil" className="size-3" />
                       {it.meeting.original ? "שונה · עריכה" : "שינוי מועד"}
-                    </button>
+                    </button></IconTip>
                   </div>
                 )}
                 {editable && it.editable && it.eventId && (

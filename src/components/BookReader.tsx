@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -143,16 +144,16 @@ export function BookReader({
           <div className="hidden sm:flex">
             <FitControls fit={view.fit} zoom={view.zoom} onChange={setView} />
           </div>
-          <button
+          <IconTip label="לקרוא עם טיימר ריכוז"><button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: { course: book.course, book: book.id, idx: chapter.idx } }))}
             className="hidden shrink-0 items-center gap-1.5 rounded-full border border-rule-strong px-3 py-1.5 text-sm hover:border-ink sm:inline-flex"
             aria-label="לקרוא עם טיימר"
-            title="לקרוא עם טיימר ריכוז"
+           
           >
             <Icon name="timer" className="size-4" />
             <span className="sm:max-lg:hidden lg:max-xl:hidden">לקרוא עם טיימר</span>
-          </button>
+          </button></IconTip>
           <button
             type="button"
             onClick={togglePanel}

@@ -49,4 +49,8 @@ describe("structure controls use the shared components", () => {
   it("no .seg rows", () => {
     expect(using(/className=[^>]*\bseg\b/)).toEqual([]);
   });
+  it("icon buttons use IconTip, not title", () => {
+    const hits = files(src).filter((f) => tags(readFileSync(f, "utf8"), ["button"]).some((t) => /\stitle=/.test(t)));
+    expect([...new Set(hits.map((f) => basename(f)))].sort()).toEqual([]);
+  });
 });

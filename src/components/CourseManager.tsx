@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { Disclosure } from "@/components/Disclosure";
 import { Chevron } from "@/components/Icon";
 import { useState, useTransition } from "react";
@@ -68,8 +69,8 @@ export function CourseLook({ code, short, color }: { code: string; short: string
         />
         <span className="flex gap-1.5">
           {Object.entries(PALETTE).map(([key, p]) => (
-            <button
-              key={key}
+            <IconTip key={key} label={p.label}><button
+             
               type="button"
               disabled={pending}
               onClick={() => start(() => updateCourseLook(code, { color: key }))}
@@ -77,8 +78,8 @@ export function CourseLook({ code, short, color }: { code: string; short: string
               className={`size-8 rounded-full ${key === color ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
               style={{ background: p.css }}
               aria-label={p.label}
-              title={p.label}
-            />
+             
+            /></IconTip>
           ))}
         </span>
         <button

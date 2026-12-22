@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useEffect, useState } from "react";
 import { getSubmitCheck } from "@/app/act";
 import type { SubmitCheck as Data } from "@/lib/submitState";
@@ -89,20 +90,20 @@ export function PartsGrid({
             const blank = parts.blank(it.key);
             const whole = it.label.startsWith("שאלה");
             return (
-              <button
-                key={it.key}
+              <IconTip key={it.key} label={byAuto ? "זוהה בפתרון. לחיצה מסמנת שאין תשובה." : blank ? "הכותרת בפתרון, אבל מתחתיה ריק" : undefined}><button
+               
                 type="button"
                 disabled={!editable || pending}
                 onClick={() => onToggle(parts.toggle(it.key))}
                 aria-pressed={on}
                 aria-label={`${whole ? it.label : `שאלה ${q.q} סעיף ${it.label}`}: ${on ? (byAuto ? "זוהתה תשובה בפתרון" : "יש תשובה") : blank ? "יש כותרת בלי תשובה" : "עוד אין תשובה"}`}
-                title={byAuto ? "זוהה בפתרון. לחיצה מסמנת שאין תשובה." : blank ? "הכותרת בפתרון, אבל מתחתיה ריק" : undefined}
+               
                 className={`inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm ${on ? "border-transparent text-bg" : blank ? "border-dashed border-ink bg-surface text-ink" : "border-rule-strong bg-surface text-ink hover:border-ink"}`}
                 style={on ? { background: color } : undefined}
               >
                 {on && <Icon name={byAuto ? "sparkle" : "check"} className="size-3.5" />}
                 {whole ? "כל השאלה" : it.label}
-              </button>
+              </button></IconTip>
             );
           })}
         </li>
