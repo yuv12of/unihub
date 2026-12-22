@@ -43,28 +43,29 @@ function setup(o: { parts?: string[]; first?: Record<string, V>; second?: Record
 const asked = (a: Ask) => a.text.match(/\[.*\]/)?.[0];
 
 describe("the check handler", () => {
-  it("all right: one call, nothing to look at twice", async () => {
-    const s = setup({ first: { "1": "right", "2": "right" } });
+  it("looks at every part twice, right ones included: a missed mistake can't be found otherwise", async () => {
+    const s = setup({ first: { "1": "right", "2": "right" }, second: { "1": "right", "2": "problem" } });
     expect(await s.run()).toMatchObject({ url: "/courses/20109/assignment/05?tool=review" });
-    expect(s.ask).toHaveBeenCalledTimes(1);
+    expect(s.ask.mock.calls.slice(0, 2).map((c) => asked(c[0]))).toEqual(['["1","2"]', '["1","2"]']);
     expect(s.ask.mock.calls[0][0].pdfUrls).toEqual(["https://x.test/sheet.pdf", "https://x.test/sol.pdf"]);
-    expect(s.saved.results.map((r) => r.state)).toEqual(["right", "right"]);
+    expect(s.saved.results.map((r) => r.state)).toEqual(["right", "look"]);
+    // the working is asked for before the verdict
+    const props = Object.keys((s.ask.mock.calls[0][0].schema as { properties: { parts: { items: { properties: object } } } }).properties.parts.items.properties);
+    expect(props.indexOf("work")).toBeLessThan(props.indexOf("verdict"));
   });
-  it("a second look, only at what would cost points, and it isn't told why", async () => {
-    const s = setup({ first: { "1": "right", "2": "problem", "3": "problem", "4": "missing" }, second: { "2": "problem", "3": "right", "4": "missing" } });
+  it("the second look isn't told what the first one found, and reads the documents from the cache", async () => {
+    const s = setup({ first: { "1": "right", "2": "problem", "3": "problem", "4": "missing" }, second: { "1": "right", "2": "problem", "3": "right", "4": "missing" } });
     await s.run();
     const [a, b] = s.ask.mock.calls.map((c) => c[0]);
-    expect(asked(b)).toBe('["2","3","4"]');
-    // the same words around the list, and the same cached beginning
-    expect(b.text.replace(asked(b)!, "")).toBe(a.text.replace(asked(a)!, ""));
+    expect(asked(b)).toBe('["1","2","3","4"]');
     expect([b.system, b.schema, b.effort, b.pdfUrls]).toEqual([a.system, a.schema, a.effort, a.pdfUrls]);
     expect(s.saved.results.map((r) => r.state)).toEqual(["right", "problem", "look", "missing"]);
     expect(s.saved.comments.map((c) => [c.part, c.tag, c.sure])).toEqual([["2", "gap", true], ["3", "gap", false], ["4", "missing", true]]);
   });
   it("asks again about a part the first answer skipped", async () => {
-    const s = setup({ parts: ["1", "2"], first: { "1": "right" }, second: { "2": "right" } });
+    const s = setup({ parts: ["1", "2"], first: { "1": "right" }, second: { "1": "right", "2": "right" } });
     await s.run();
-    expect(asked(s.ask.mock.calls[1][0])).toBe('["2"]');
+    expect(asked(s.ask.mock.calls[1][0])).toBe('["1","2"]');
     expect(s.saved.results.map((r) => r.state)).toEqual(["right", "right"]);
   });
   it("replaces a comment that gives the fix away, that names a theorem by number, or that couldn't be checked", async () => {
@@ -78,14 +79,14 @@ describe("the check handler", () => {
     await fine.run();
     expect(fine.saved.comments[0].comment).toBe("על מה זה נשען?");
   });
-  it("splits a long assignment into at most 4 calls, and keeps every part", async () => {
+  it("splits a long assignment into at most 4 calls a look, and keeps every part", async () => {
     const parts = Array.from({ length: 19 }, (_, i) => String(i + 1));
     expect(batches(parts).map((b) => b.length)).toEqual([6, 6, 6, 1]);
     expect(batches(Array.from({ length: 60 }, (_, i) => String(i))).length).toBe(4);
-    const s = setup({ first: Object.fromEntries(parts.map((p) => [p, "right" as const])) });
+    const s = setup({ first: Object.fromEntries(parts.map((p) => [p, "right" as const])), second: Object.fromEntries(parts.map((p) => [p, "right" as const])) });
     await s.run();
     expect(s.saved.results).toHaveLength(19);
-    expect(s.ask).toHaveBeenCalledTimes(4);
+    expect(s.ask).toHaveBeenCalledTimes(8);
   });
   it("keeps what was paid for when a call fails, and the next run asks only for the rest", async () => {
     const first = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [String(i + 1), "right" as const]));
@@ -94,9 +95,10 @@ describe("the check handler", () => {
     expect(s.saved.done).toBe(0);
     const draft = s.saved.drafts.at(-1)!;
     expect(draft.first).toHaveLength(7);
-    const t = setup({ first, draft });
+    const t = setup({ first, second: first, draft });
     await t.run();
-    expect(t.ask).toHaveBeenCalledTimes(1);
+    // the 6 that are left, and the second look at all 13 in 3 calls
+    expect(t.ask).toHaveBeenCalledTimes(4);
     expect(t.saved.results).toHaveLength(13);
   });
   it("a useless second look leaves the part as worth a look", async () => {
@@ -106,7 +108,7 @@ describe("the check handler", () => {
   });
   it("a group that came back empty is asked about again, not thrown away with the rest", async () => {
     const first = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [String(i + 1), "right" as const]));
-    const s = setup({ parts: [...Object.keys(first), "7"], first, second: { "7": "right" } });
+    const s = setup({ parts: [...Object.keys(first), "7"], first, second: { ...first, "7": "right" } });
     await s.run();
     expect(s.saved.results.every((r) => r.state === "right")).toBe(true);
     expect(s.saved.results).toHaveLength(7);

@@ -70,6 +70,19 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
     };
   }, [runId, code, n]);
 
+  /** The file I already saved as my submission, without uploading it again. */
+  const sendSubmitted = async () => {
+    setErr(null);
+    setSlow(false);
+    setPending(true);
+    try {
+      setState(await requestProofReview(code, n, null));
+    } catch (e) {
+      setErr(message(e));
+    } finally {
+      setPending(false);
+    }
+  };
   const send = async (f: File | undefined) => {
     if (!f) return;
     if (/\.doc$/i.test(f.name)) return setErr("זה קובץ Word ישן (doc). שומרים אותו ב־Word כ־docx או כ־PDF ומעלים שוב.");
@@ -100,6 +113,14 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
   };
 
   const r = state?.review ?? null;
+  const mine = state?.submitted ?? null;
+  const submitted = (text: string, primary = false) =>
+    mine?.ok && (
+      <button type="button" className={`${primary ? "btn-primary" : "btn text-sm"} max-w-full`} onClick={() => void sendSubmitted()} disabled={pending}>
+        <Icon name="check" className="size-4 shrink-0" />
+        <span className="truncate">{pending ? "שולח…" : text}</span>
+      </button>
+    );
   const upload = (text: string, primary = false) => (
     <button type="button" className={primary ? "btn-primary" : "btn text-sm"} onClick={() => input.current?.click()} disabled={pending}>
       <Icon name="clip" className="size-4" />
@@ -136,7 +157,20 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
 
       {state?.available && !r && (
         <div className="space-y-2">
-          {upload("העלאת הפתרון לבדיקה", true)}
+          {mine?.ok && (
+            <p className="text-sm">
+              הקובץ שהגשת: <bdi className="font-medium">{mine.name}</bdi>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {submitted("לבדוק את מה שהגשתי", true)}
+            {upload(mine?.ok ? "קובץ אחר" : "העלאת הפתרון לבדיקה", !mine?.ok)}
+          </div>
+          {mine && !mine.ok && (
+            <p className="text-xs text-ink-soft">
+              את הקובץ שהגשת (<bdi>{mine.name}</bdi>) אי אפשר לבדוק. מעלים PDF או Word.
+            </p>
+          )}
           <p className="text-xs text-ink-soft">PDF מ־Notability או קובץ Word (docx). בדיקה לוקחת כמה דקות.</p>
         </div>
       )}
@@ -167,7 +201,10 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
       {r?.status === "failed" && (
         <div className="space-y-2 rounded-lg bg-bg p-3 text-sm">
           <p className="text-bad">הבדיקה לא הצליחה{r.error ? `: ${r.error}` : "."}</p>
-          {upload("להעלות שוב")}
+          <div className="flex flex-wrap gap-2">
+            {submitted("לבדוק את מה שהגשתי")}
+            {upload("להעלות שוב")}
+          </div>
         </div>
       )}
 
@@ -202,7 +239,10 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
           )}
           <div className="space-y-2 border-t border-rule pt-3">
             {r.stale && <p className="text-sm">הפתרון ב־Notability השתנה מאז הקובץ שנבדק.</p>}
-            {upload("להעלות גרסה חדשה לבדיקה")}
+            <div className="flex flex-wrap gap-2">
+              {submitted("לבדוק שוב את מה שהגשתי")}
+              {upload("להעלות גרסה חדשה לבדיקה")}
+            </div>
           </div>
         </div>
       )}

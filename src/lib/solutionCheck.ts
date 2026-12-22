@@ -4,6 +4,9 @@
  */
 import { PART, comparePart, splitPart } from "@/lib/studyTools";
 
+/** What the check can read. Old .doc files, archives and photos aren't. */
+export const CHECKABLE = /\.(pdf|docx)$/i;
+
 export type ProblemKind = "wrong" | "gap" | "citation" | "slip" | "notation";
 export interface Problem {
   page: number | null;
@@ -80,54 +83,41 @@ const lostBy = (l: Look) => (l.verdict === "missing" ? 100 : Math.min(100, l.pro
 const samePlace = (a: Problem, b: Problem, near: number) => a.page == null || b.page == null || Math.abs(a.page - b.page) <= near;
 
 /**
- * Joins the first look with the second one. A mistake counts only when both looks, made separately,
- * found one in the same place (`near`: how many pages, or paragraphs of a Word file, apart); otherwise it is "worth a look": it costs nothing at best.
+ * Joins the two looks, which were made separately and both cover every part. A mistake counts only
+ * when both found one in the same place (`near`: how many pages, or paragraphs of a Word file,
+ * apart). What only one of them found is "worth a look": it costs nothing at best.
  */
 export function joinLooks(parts: string[], first: Look[], second: Look[], near = 1): { results: PartResult[]; found: Found[] } {
   const a = new Map(first.map((l) => [l.part, l]));
   const b = new Map(second.map((l) => [l.part, l]));
-  const keys = [...new Set([...parts, ...a.keys()])].sort(comparePart);
   const results: PartResult[] = [];
   const found: Found[] = [];
-  for (const part of keys) {
-    const x = a.get(part);
-    const y = b.get(part);
-    const one = x ?? y;
-    const add = (state: PartState, low: number, high: number) => results.push({ part, state, low, high, printed: one?.printed ?? null });
-    if (!one || one.verdict === "unclear") {
-      add("unclear", 0, 100);
+  for (const part of [...new Set([...parts, ...a.keys(), ...b.keys()])].sort(comparePart)) {
+    const looks = [a.get(part), b.get(part)].filter((l): l is Look => !!l);
+    const [x, y] = looks;
+    const printed = looks.find((l) => l.printed != null)?.printed ?? null;
+    const add = (state: PartState, low: number, high: number) => results.push({ part, state, low, high, printed });
+    const bad = looks.filter((l) => l.verdict === "problem" || l.verdict === "missing");
+    if (!bad.length) {
+      if (looks.some((l) => l.verdict === "right")) add("right", 0, 0);
+      else add("unclear", 0, 100);
       continue;
     }
-    if (one.verdict === "right") {
-      add("right", 0, 0);
-      continue;
-    }
-    if (one.verdict === "missing" && y?.verdict === "missing" && x) {
+    if (bad.length === 2 && bad.every((l) => l.verdict === "missing")) {
       add("missing", 100, 100);
       continue;
     }
-    const both = !!x && y?.verdict === "problem" && x.verdict === "problem";
-    const sure = both ? x.problems.map((p) => y.problems.some((q) => samePlace(p, q, near))) : one.problems.map(() => false);
-    if (sure.some(Boolean)) {
-      const mine = lostBy(x!);
-      const theirs = lostBy(y!);
-      add("problem", Math.min(mine, theirs), Math.max(mine, theirs));
-    } else add("look", 0, Math.max(lostBy(one), y ? lostBy(y) : 0));
-    // a part one look found empty and the other judged: what the other one found is still worth showing
-    const shown = one.verdict === "missing" ? (y?.problems ?? []) : one.problems;
-    shown.forEach((p, i) => found.push({ ...p, part, sure: one.verdict === "missing" ? false : sure[i] }));
+    // what the first look says, and after it only what the second one adds
+    const sure = x.problems.map((p) => !!y && y.problems.some((q) => samePlace(p, q, near)));
+    const extra = (y?.problems ?? []).filter((q) => !x.problems.some((p) => samePlace(p, q, near)));
+    const losses = bad.map(lostBy);
+    if (sure.some(Boolean)) add("problem", Math.min(...losses), Math.max(...losses));
+    else add("look", 0, Math.max(...losses));
+    x.problems.forEach((p, k) => found.push({ ...p, part, sure: sure[k] }));
+    extra.slice(0, Math.max(0, MAX_PROBLEMS - x.problems.length)).forEach((p) => found.push({ ...p, part, sure: false }));
   }
   return { results, found };
 }
-
-/** Which parts need the second look: everything that would cost points, and what the first one skipped. */
-export const needSecondLook = (parts: string[], first: Look[]): string[] => {
-  const by = new Map(first.map((l) => [l.part, l]));
-  return [...new Set([...parts, ...by.keys()])].filter((p) => {
-    const v = by.get(p)?.verdict;
-    return v === undefined || v === "problem" || v === "missing";
-  });
-};
 
 /** Each part's share of the grade (they add up to 100), and whether it's a guess because no points are printed. */
 export function weights(results: Pick<PartResult, "part" | "printed">[], sheet: SheetPoints[]): { of: Map<string, number>; rough: boolean } {
