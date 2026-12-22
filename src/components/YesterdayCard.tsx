@@ -45,7 +45,7 @@ export function YesterdayCard({ date, sessions }: { date: string; sessions: Unma
         {sessions.map((s) => (
           <li key={s.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5">
             <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
-            <span className="min-w-0 flex-1 text-sm">
+            <span className="min-w-[60%] flex-1 text-sm sm:min-w-0">
               <span className="block">{s.title}</span>
               <bdi dir="ltr" className="text-xs tabular-nums text-ink-soft">
                 {s.start}–{s.end}

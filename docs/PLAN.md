@@ -166,9 +166,10 @@ Recon with the owner signed in (lib/opal header has the details): Opal's mod/oui
 ## PAST SESSIONS + DELETE (22.12.2026, no migration)
 - The plan starts today, so past sessions used to vanish. lib/planfor.ts pastSessionsFor() plans each of the last PAST_DAYS (14) days again as of that day: only marks/submissions made by then count (session_status.updated_at, assignment_progress.updated_at), so marking late never reshuffles a past day. UserPlan.pastSessions(from?). Calendar shows them ("עבר. בוצע או דולג?", "למדתי הכול ביום הזה"); Today has YesterdayCard for yesterday's unmarked sessions. The calendar feed (Google) still starts today.
 - Delete a session: study_prefs.moves["<date>|cut|<start>"] = {date,start,minutes,deleted:true}; a hand-moved one is "<planned key>|cut" with key. Matched by time, not key, because the course in a slot changes from day to day. The planner places it, then drops it: the hour stays free, the rest of the day is unchanged, the work goes to other days. setSessionCut(cut, deleted) in app/planMoveActions.ts; undo = false.
-- Known: a session moved to a later day disappears once its planned day has passed (the plan no longer generates its key).
+- Moved to a later day (fixed 22.12): once its planned day passed, buildPlan rebuilds the session from its key (`carried`, sessionFromKey) and counts its minutes as planned work. Hours marked on it still count on the planned day (the key's date).
+- "זמן אחר" (StudiedDialog) on past sessions: marks done with the minutes really studied; UserPlan.studied = minutes per done key, shown in the calendar when they differ.
 
-## STUDY DESK, PART 1: INSTANT HINTS (22.12.2026, migration 0051, NOT applied yet)
+## STUDY DESK, PART 1: INSTANT HINTS (22.12.2026, migration 0051 APPLIED 22.12)
 Design: `claude/STUDY-DESK-DESIGN.md` in the Claude project. Plan: docs/superpowers/plans/2026-12-22-study-desk-1-requests.md.
 - Replaces the decision "no Claude API key": the owner's Max plan has monthly API credits. ANTHROPIC_API_KEY (Vercel, Production + Preview, sensitive) is read only in src/lib/ai/client.ts. Owner only, and OFF until turned on in Settings → AI.
 - ai_requests (one row per request, saved before anything runs), ai_calls (tokens and list price per call), ai_state (switch, $2 a day / $40 a month, pause). ai_claim / ai_finish: one worker at a time, a claim runs out after 10 minutes.

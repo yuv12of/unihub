@@ -2,6 +2,7 @@ import { colorVar, getGoals } from "@/lib/goals";
 import { getModules } from "@/lib/userdata";
 import { Suspense } from "react";
 import { jewishDays, jewishPrefs } from "@/lib/hebcal";
+import { duration } from "@/lib/time";
 import Link from "next/link";
 import { connection } from "next/server";
 import { SemesterCalendar, type CalItem } from "@/components/SemesterCalendar";
@@ -34,7 +35,7 @@ export default function SemesterPage() {
 async function Semester() {
   await connection();
   const today = todayInIsrael();
-  const [{ progress, exams, plan, events, status, pastSessions, courses, routines, logs, offDays, manualOff, prefs }, people] = await Promise.all([getUserPlan(today), getPeople()]);
+  const [{ progress, exams, plan, events, status, studied: sessionMinutes, pastSessions, courses, routines, logs, offDays, manualOff, prefs }, people] = await Promise.all([getUserPlan(today), getPeople()]);
   const [studied, me] = await Promise.all([getMyStudyDays(), getMyProfile()]);
   // Past days too, so study that wasn't marked in time can still be marked (not from before I joined).
   const sessions = [...pastSessions(me?.created_at ? todayInIsrael(new Date(me.created_at)) : undefined), ...plan.sessions];
@@ -79,9 +80,10 @@ async function Semester() {
       start: s.start,
       end: s.end,
       minutes: s.minutes,
+      studied: status[key] === "done" ? sessionMinutes[key] : undefined,
       sessionKey: key,
       status: status[key],
-      note: [!status[key] && s.date < today ? "עבר. בוצע או דולג?" : "", s.fromCode ? `במקום ${themeOf(courses, s.fromCode).short}` : s.moved ? "הוזז ידנית" : "", s.why ? `יותר זמן כאן: ${s.why}` : ""].filter(Boolean).join(" · ") || undefined,
+      note: [status[key] === "done" && sessionMinutes[key] != null && sessionMinutes[key] !== s.minutes ? `למדת ${duration(sessionMinutes[key])}` : "", !status[key] && s.date < today ? "עבר. בוצע או דולג?" : "", s.fromCode ? `במקום ${themeOf(courses, s.fromCode).short}` : s.moved ? "הוזז ידנית" : "", s.why ? `יותר זמן כאן: ${s.why}` : ""].filter(Boolean).join(" · ") || undefined,
       study: !status[key] && s.date >= today ? { moved: !!s.moved, moveKey: s.moveKey ?? key, code: s.courseCode } : undefined,
       cut: status[key] === "done" ? undefined : cutOf(s),
     });
