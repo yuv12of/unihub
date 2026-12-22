@@ -176,7 +176,7 @@ export function SplitReader({
   const divider = <ResizableHandle key="divider" withHandle aria-label="שינוי הגודל של דף המטלה והספר" />;
 
   return (
-    <div ref={area} className="relative" style={box ? { height: box.height, marginBottom: -box.pull } : { height: "70dvh" }}>
+    <div ref={area} className="relative isolate" style={box ? { height: box.height, marginBottom: -box.pull } : { height: "70dvh" }}>
       {/* the library counts from the left, so the group is left to right: book | sheet, the sheet where reading starts */}
       <ResizablePanelGroup
         key={wide ? "side" : "stack"}
@@ -193,7 +193,7 @@ export function SplitReader({
       </ResizablePanelGroup>
       {tools && (
         <aside
-          className={`absolute z-[4] overflow-y-auto border-rule bg-surface p-4 shadow-xl ${wide ? "inset-y-0 left-0 w-[min(26rem,60%)] rounded-e-none rounded-xl border" : "inset-x-0 bottom-0 h-[55%] rounded-t-xl border"}`}
+          className={`absolute z-20 overflow-y-auto border-rule bg-surface p-4 shadow-xl ${wide ? "inset-y-0 left-0 w-[min(26rem,60%)] rounded-e-none rounded-xl border" : "inset-x-0 bottom-0 h-[55%] rounded-t-xl border"}`}
           aria-label="כלים למטלה"
         >
           <div className="mb-2 flex justify-end">

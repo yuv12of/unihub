@@ -950,6 +950,11 @@ export function Pages({
       },
       { root, rootMargin: "1600px 0px" },
     );
+    // The page I'm on crosses the middle of the screen. In a box of its own (the split view, the
+    // focus timer) pages can be so small that a few fit: there it's the one near the top, so
+    // jumping to a page, or opening at it, counts as that page.
+    const near15 = Math.round(topOffset + viewH * 0.15);
+    const line = scrollRoot && viewH ? `-${near15}px 0px -${Math.max(0, viewH - near15 - 2)}px 0px` : "-45% 0px -45% 0px";
     const seen = new IntersectionObserver(
       (entries) => {
         for (const e of entries)
@@ -959,7 +964,7 @@ export function Pages({
             setCurrent(n);
           }
       },
-      { root, rootMargin: "-45% 0px -45% 0px" },
+      { root, rootMargin: line },
     );
     slots.current.forEach((s) => {
       if (s) {
@@ -971,7 +976,7 @@ export function Pages({
       near.disconnect();
       seen.disconnect();
     };
-  }, [doc, draw, onPage, scrollRoot]);
+  }, [doc, draw, onPage, scrollRoot, topOffset, viewH]);
 
   // Jumping to a page, and opening at the remembered one.
   useEffect(() => {
@@ -998,7 +1003,7 @@ export function Pages({
   const at = useRef(0);
   useEffect(() => {
     if (!scrollRoot) return;
-    const keep = () => void (at.current = scrollRoot.scrollTop / Math.max(1, scrollRoot.scrollHeight));
+    const keep = () => void (at.current = scrollRoot.scrollTop);
     scrollRoot.addEventListener("scroll", keep, { passive: true });
     return () => scrollRoot.removeEventListener("scroll", keep);
   }, [scrollRoot]);
@@ -1008,7 +1013,7 @@ export function Pages({
     lastWidth.current = pageWidth;
     if (!opened.current || !was || !pageWidth || was === pageWidth) return;
     // in a box of its own the exact line stays (every page grows by the same factor)
-    if (scrollRoot) scrollRoot.scrollTo({ top: at.current * scrollRoot.scrollHeight, behavior: "instant" });
+    if (scrollRoot) scrollRoot.scrollTo({ top: (at.current * pageWidth) / was, behavior: "instant" });
     else requestAnimationFrame(() => jumpRef.current(reading.current));
   }, [pageWidth, jumpRef, scrollRoot]);
 
@@ -1023,6 +1028,8 @@ export function Pages({
   }, [current, chapterId, doc]);
 
   const pages = doc?.numPages ?? 0;
+  // in a box of its own there's room under a short last page, so it too can reach the top
+  const tail = scrollRoot && doc ? Math.max(0, viewH - topOffset - pageWidth * ratio - 8) : 0;
   return (
     <div ref={box} className={pageWidth > width ? "overflow-x-auto" : ""} dir="ltr">
       {err && (
@@ -1053,6 +1060,7 @@ export function Pages({
             role="img"
           />
         ))}
+        {tail > 0 && <div style={{ height: tail }} aria-hidden />}
       </div>
     </div>
   );

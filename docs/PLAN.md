@@ -177,3 +177,10 @@ Design: `claude/STUDY-DESK-DESIGN.md` in the Claude project. Plan: docs/superpow
 - The hints tab posts to /api/ai/run (the work happens in after(), maxDuration 300) and looks for the result every 5 seconds. The push tick resumes one request nobody ran.
 - Scheduled fallback: docs/scheduled-tasks.md, "AI request list".
 - Settings → AI: cost per day (shadcn chart: components/ui/chart, AiCostChart, loaded only when the tab opens), month total, forecast, per-task table, limits. Seen with invented data on /dev/ui.
+
+SPLIT VIEW (22.12, branch split-view): the assignment screen has a third view, "מפוצל": the sheet and the course's book together.
+- components/SplitReader.tsx (two panes that each scroll on their own, on shadcn Resizable), lib/splitView.ts (on/off and divider place, localStorage "reader:split"). Side by side from 1280 px or on an iPad on its side; stacked (sheet on top) upright; not offered below 768 px.
+- AssignmentReader owns the pages, the book and the keys: S splits, B switches side, arrows turn the side touched last. The tools open over the book's side; "open in the book" moves only the book.
+- The group is dir=ltr on purpose (the library measures from the left); the panes inside are rtl.
+- BookReader `Pages` with a scrollRoot: only that box scrolls, resizing keeps the exact place, and "the page I'm on" is the one near the top (small pages: several fit). The focus timer's reader uses the same path.
+- Signed links last an hour: switching views after 50 minutes gets new ones first.
