@@ -38,7 +38,7 @@ test("the review list before the exam: parts that needed the most hints first", 
   );
 });
 
-const c = (over: Partial<ReviewComment>): ReviewComment => ({ id: "x", part: null, page: null, line: null, tag: "gap", comment: "…", resolved: false, ...over });
+const c = (over: Partial<ReviewComment>): ReviewComment => ({ id: "x", part: null, page: null, line: null, tag: "gap", comment: "…", resolved: false, lost: null, sure: true, ...over });
 
 test("review comments by part, whole-solution comments last", () => {
   const groups = byPart([c({ id: "1", part: "2ב" }), c({ id: "2" }), c({ id: "3", part: "1א" }), c({ id: "4", part: "2ב" })]);

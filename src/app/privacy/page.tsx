@@ -107,7 +107,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>AI:</b> AI features run only for the administrator&apos;s own account. That account&apos;s study files, such as
-            assignment sheets, are sent to Anthropic&apos;s Claude. Other users&apos; data is not sent to AI services.
+            assignment sheets and solutions uploaded for checking, are sent to Anthropic&apos;s Claude. Other users&apos; data is not sent to AI services.
           </li>
           <li>
             <b>Deletion:</b> email{" "}

@@ -8,6 +8,10 @@ export interface Ask {
   system: string;
   /** a signed link; Claude's servers fetch the PDF themselves */
   pdfUrl?: string;
+  /** several PDFs instead, in this order. They are cached for 5 minutes, for calls with the same system and schema */
+  pdfUrls?: string[];
+  /** how hard to think; the model's default when left out. Thinking counts toward maxTokens */
+  effort?: "low" | "medium" | "high";
   text: string;
   schema: Record<string, unknown>;
   maxTokens: number;
@@ -36,6 +40,7 @@ const WAIT = 270_000;
 
 export function makeClaude(sdk: Sdk): Claude {
   return async (a) => {
+    const urls = a.pdfUrls ?? (a.pdfUrl ? [a.pdfUrl] : []);
     const r = (await sdk.messages.create({
       model: a.model,
       max_tokens: a.maxTokens,
@@ -43,10 +48,14 @@ export function makeClaude(sdk: Sdk): Claude {
       messages: [
         {
           role: "user",
-          content: [...(a.pdfUrl ? [{ type: "document" as const, source: { type: "url" as const, url: a.pdfUrl } }] : []), { type: "text" as const, text: a.text }],
+          content: [...urls.map((url, i) => ({
+              type: "document" as const,
+              source: { type: "url" as const, url },
+              ...(a.pdfUrls && i === urls.length - 1 && { cache_control: { type: "ephemeral" as const } }),
+            })), { type: "text" as const, text: a.text }],
         },
       ],
-      output_config: { format: { type: "json_schema", schema: a.schema } },
+      output_config: { ...(a.effort && { effort: a.effort }), format: { type: "json_schema", schema: a.schema } },
     }, { signal: AbortSignal.timeout(a.waitMs ?? WAIT), timeout: (a.waitMs ?? WAIT) + 60_000 })) as Reply;
     const usage: Usage = {
       input: r.usage.input_tokens,

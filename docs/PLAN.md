@@ -184,3 +184,10 @@ SPLIT VIEW (22.12, branch split-view): the assignment screen has a third view, "
 - The group is dir=ltr on purpose (the library measures from the left); the panes inside are rtl.
 - BookReader `Pages` with a scrollRoot: only that box scrolls, resizing keeps the exact place, and "the page I'm on" is the one near the top (small pages: several fit). The focus timer's reader uses the same path.
 - Signed links last an hour: switching views after 50 minutes gets new ones first.
+
+SOLUTION CHECK (22.12, study desk part 2, migration 0052): the "בדיקה" tab gives a grade range, a fix list and the state of every part within minutes.
+- lib/solutionCheck.ts is all the arithmetic (joining two looks, weights, range, rounds) and has the tests. lib/ai/check.ts makes the calls: the first look at every part (Opus 5.6, at most 4 calls; the PDFs are cached after the first), a second look at whatever would cost points, without being told why, then Haiku stops comments that give the fix away (PLAIN is shown instead).
+- A mistake counts only when both looks found it; otherwise "כדאי לבדוק", which only widens the range. The grade isn't stored: it is worked out from proof_reviews.result and sheet_parts.
+- proof_reviews.draft keeps what was already paid for when a run is cut; the next run goes on from there.
+- Not measured yet against real grades: the tab says "ניסיוני". The bar is in claude/STUDY-DESK-DESIGN.md. The real grade shows beside the range when it's entered.
+- PDF only (Word: export first). Not built: the iPad Shortcut for assignments, "ללמד אותי את זה" (needs the tutor), checking cited theorem numbers.

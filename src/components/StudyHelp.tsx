@@ -1,19 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { assignmentUploadUrl, getMistakeLog, getHints, getProofReview, requestProofReview, retryHints, revealHint, setReviewCommentResolved } from "@/app/act";
-import { ASSIGNMENT_FILE_MAX } from "@/lib/assignmentFiles";
-import type { Hints as HintsData, ProofReviewState } from "@/app/studyToolActions";
+import { useEffect, useState } from "react";
+import { getHints, getMistakeLog, retryHints, revealHint } from "@/app/act";
+import type { Hints as HintsData } from "@/app/studyToolActions";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/MathText";
-import { HINT_NAMES, TAG_LABEL, byPart, comparePart, partTitle, reviewLine, splitPart, type HintPart } from "@/lib/studyTools";
+import { HINT_NAMES, comparePart, partTitle, splitPart, type HintPart } from "@/lib/studyTools";
 import type { MistakeLine } from "@/lib/checked";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { WHEN_LABEL } from "@/lib/ai/policy";
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const message = (e: unknown) => (e instanceof Error ? e.message : "משהו השתבש, נסו שוב");
 
 /**
@@ -222,173 +218,5 @@ function HintRow({ p, busy, disabled, onOpen }: { p: HintPart; busy: boolean; di
       )}
       {left === 0 && p.levels > 0 && <p className="mt-2 text-xs text-ink-soft">עדיין תקוע? מסמנים את השאלה כ״תקוע״ במעקב, והיא תחכה למפגש ולשעת הטלפון.</p>}
     </li>
-  );
-}
-
-/** PUT to a signed upload link (the same headers the other uploads use). */
-async function put(url: string, file: File) {
-  const r = await fetch(url, { method: "PUT", headers: { "Content-Type": file.type || "application/pdf", "x-upsert": "true" }, body: file });
-  if (!r.ok) throw new Error("ההעלאה נכשלה. בדקו את החיבור ונסו שוב.");
-}
-
-/**
- * Proof review: I upload my solution as a PDF (exported from Notability), it is read overnight,
- * and what comes back shows as margin comments by part: a gap in the reasoning, a citation, a
- * slip, notation. The review points at the line; it never writes the corrected one.
- */
-export function ProofReviewPanel({ code, n, label }: { code: string; n: string; label: string }) {
-  const [state, setState] = useState<ProofReviewState | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    let live = true;
-    getProofReview(code, n).then(
-      (d) => live && setState(d),
-      (e) => live && setErr(message(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [code, n]);
-
-  const send = async (f: File | undefined) => {
-    if (!f) return;
-    if (!/\.pdf$/i.test(f.name)) return setErr("מעלים את הפתרון כקובץ PDF (ייצוא מ־Notability).");
-    if (f.size > ASSIGNMENT_FILE_MAX) return setErr("הקובץ גדול מ־50MB");
-    setErr(null);
-    setPending(true);
-    try {
-      const { path, url } = await assignmentUploadUrl(code, f.name, f.size);
-      await put(url, f);
-      setState(await requestProofReview(code, n, { path, name: f.name }));
-    } catch (e) {
-      setErr(message(e));
-    } finally {
-      setPending(false);
-    }
-  };
-  const tick = async (id: string, resolved: boolean) => {
-    const before = state;
-    setState((s) => s && s.review && { ...s, review: { ...s.review, comments: s.review.comments.map((c) => (c.id === id ? { ...c, resolved } : c)) } });
-    try {
-      await setReviewCommentResolved(id, resolved);
-    } catch (e) {
-      setState(before);
-      setErr(message(e));
-    }
-  };
-
-  const r = state?.review ?? null;
-  const upload = (text: string, primary = false) => (
-    <button type="button" className={primary ? "btn-primary" : "btn text-sm"} onClick={() => input.current?.click()} disabled={pending}>
-      <Icon name="clip" className="size-4" />
-      {pending ? "מעלה…" : text}
-    </button>
-  );
-  return (
-    <section aria-labelledby="review-h" className="space-y-3">
-      <div>
-        <h3 id="review-h" className="font-medium">
-          בדיקת הפתרון ל{label}
-        </h3>
-        <p className="mt-1 text-sm text-ink-soft">הערות שוליים על הפתרון שכתבתי: פער בנימוק, ציטוט חסר או שגוי, טעות חישוב, סימון. ההערה מצביעה על השורה ולא כותבת אותה מחדש.</p>
-      </div>
-      <input
-        ref={input}
-        type="file"
-        accept=".pdf,application/pdf"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          void send(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-      {err && (
-        <p className="text-sm text-bad" role="alert">
-          {err}
-        </p>
-      )}
-      {!state && !err && <p className="text-sm text-ink-soft">טוען…</p>}
-      {state && !state.available && <p className="rounded-lg bg-bg p-3 text-sm text-ink-soft">בדיקת פתרונות זמינה כרגע רק בחשבון הראשי של Unihub.</p>}
-
-      {state?.available && !r && (
-        <div className="space-y-2">
-          {upload("העלאת הפתרון לבדיקה", true)}
-          <p className="text-xs text-ink-soft">מייצאים את הפתרון מ־Notability כ־PDF ומעלים אותו כאן. הבדיקה רצה בלילה והתוצאה מחכה כאן בבוקר.</p>
-        </div>
-      )}
-
-      {r?.status === "pending" && (
-        <div className="space-y-2 rounded-lg bg-bg p-3 text-sm">
-          <p>
-            <Icon name="timer" className="me-1.5 size-4" />
-            <bdi>{r.file}</bdi> ממתין לבדיקה מאז {when(r.requestedAt)}. הבדיקה רצה בלילה והתוצאה מחכה כאן בבוקר.
-          </p>
-          {r.stale && <p className="text-ink-soft">הפתרון ב־Notability השתנה מאז ההעלאה.</p>}
-          {upload("להחליף בגרסה חדשה")}
-        </div>
-      )}
-
-      {r?.status === "failed" && (
-        <div className="space-y-2 rounded-lg bg-bg p-3 text-sm">
-          <p className="text-bad">הבדיקה לא הצליחה{r.error ? `: ${r.error}` : "."}</p>
-          {upload("להעלות שוב")}
-        </div>
-      )}
-
-      {r?.status === "done" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <span className="font-medium">{reviewLine(r.comments)}</span>
-            <span className="text-xs text-ink-soft">
-              <bdi>{r.file}</bdi>
-              {r.doneAt ? `, נבדק ${when(r.doneAt)}` : ""}
-            </span>
-          </div>
-          {r.summary && (
-            <p className="rounded-lg bg-bg p-3 text-sm leading-relaxed">
-              <MathText text={r.summary} />
-            </p>
-          )}
-          {byPart(r.comments).map((g) => (
-            <div key={g.part ?? "all"} className="space-y-2">
-              <h4 className="text-sm text-ink-soft">{g.part ? partTitle(g.part) : "על הפתרון כולו"}</h4>
-              <ul className="space-y-2">
-                {g.comments.map((c) => (
-                  <li key={c.id} className={`rounded-xl border p-3 text-sm ${c.resolved ? "border-rule text-ink-soft" : c.tag === "ok" ? "border-rule" : "border-rule-strong"}`}>
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${c.tag === "ok" || c.resolved ? "bg-bg text-ink-soft" : "hl font-medium"}`}>{TAG_LABEL[c.tag]}</span>
-                      {c.page != null && <span className="text-xs tabular-nums text-ink-soft">עמ׳ {c.page}</span>}
-                      {c.tag !== "ok" && (
-                        <label className="ms-auto flex min-h-8 items-center gap-1.5 text-xs text-ink-soft">
-                          <Checkbox checked={c.resolved} onCheckedChange={(on) => void tick(c.id, on === true)} />
-                          טופל
-                        </label>
-                      )}
-                    </div>
-                    {c.line && (
-                      <blockquote className="mt-2 border-s-2 border-rule-strong ps-3 text-ink-soft">
-                        <MathText text={c.line} />
-                      </blockquote>
-                    )}
-                    <p className={`mt-2 leading-relaxed ${c.resolved ? "line-through decoration-rule" : ""}`}>
-                      <MathText text={c.comment} />
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <div className="space-y-2 border-t border-rule pt-3">
-            {r.stale && <p className="text-sm">הפתרון ב־Notability השתנה מאז הקובץ שנבדק.</p>}
-            {upload("להעלות גרסה חדשה לבדיקה")}
-          </div>
-        </div>
-      )}
-    </section>
   );
 }

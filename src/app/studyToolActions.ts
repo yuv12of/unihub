@@ -15,7 +15,7 @@ import { readingByCourse } from "@/lib/books";
 import { NUMBER_LIKE, isStatementList, parseStatements, type Statement } from "@/lib/statements";
 import { findSolutionNote, solutionNumbers } from "@/lib/submitCheck";
 import type { SubmitCheck } from "@/lib/submitState";
-import { PART, hintLog, hintPart, missingParts, readLevels, type HintLogLine, type HintPart, type ProofReview, type ReviewComment, type ReviewTag } from "@/lib/studyTools";
+import { PART, TAGS, hintLog, hintPart, missingParts, readLevels, type HintLogLine, type HintPart, type ProofReview, type ReviewComment, type ReviewTag } from "@/lib/studyTools";
 import { coursesFor, getProgress, progressKey } from "@/lib/progress";
 import { paceWindow, type PacePoint } from "@/lib/pace";
 import { getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trackerData";
@@ -23,6 +23,7 @@ import type { QStatus } from "@/lib/tracker";
 import { getCourses } from "@/lib/userdata";
 import { CURRENT_SEMESTER, addDays, daysBetween, formatHebrewDate, semester, todayInIsrael, typeLabel } from "@/lib/semester";
 import { gate, nextRun, whenFor, type When } from "@/lib/ai/policy";
+import { compareRounds, estimate, readResults, readSheetParts, weights, type Estimate, type PartResult, type Rounds, type SheetPoints } from "@/lib/solutionCheck";
 import { adminStore } from "@/lib/ai/run";
 import { israelNow } from "@/lib/privateFeed";
 import type { ActionCtx, Failed } from "@/app/guard";
@@ -339,29 +340,34 @@ export interface ProofReviewState {
   /** my synced Notability solution, when there is one (only to tell that it changed since the upload) */
   note: { name: string; url: string | null; modified: string | null } | null;
   review: ProofReview | null;
+  /** a check that is waiting or running: when it will be answered, and the request for /api/ai/run */
+  ai: { when: When; requestId: string; resume: boolean } | null;
+  /** the grade range and the parts behind it, when the last check has them */
+  score: { estimate: Estimate | null; parts: (PartResult & { weight: number })[]; before: Estimate | null; rounds: Rounds | null; grade: number | null } | null;
 }
 
-const TAG_SET = new Set<ReviewTag>(["gap", "notation", "citation", "slip", "ok"]);
+const TAG_SET = new Set<ReviewTag>(TAGS);
 
 async function reviewState(supabase: Sb, userId: string, isAdmin: boolean, code: string, n: string): Promise<ProofReviewState> {
   const note = await solutionNote(supabase, userId, code, n);
   const shown = note ? { name: note.name.replace(/\.pdf$/i, ""), url: note.url, modified: note.modified_at } : null;
   const { data: row, error } = await supabase
     .from("proof_reviews")
-    .select("id, status, summary, error, requested_at, done_at, note_modified_at, solution_name")
+    .select("id, status, summary, error, requested_at, done_at, note_modified_at, solution_name, sheet_parts, result, draft")
     .match({ user_id: userId, course_code: code, semester: semester.semester, n })
     .order("requested_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) {
-    if (missing(error.message)) return { available: isAdmin, note: shown, review: null };
+    if (missing(error.message)) return { available: isAdmin, note: shown, review: null, ai: null, score: null };
     throw new Error(error.message);
   }
-  if (!row) return { available: isAdmin, note: shown, review: null };
-  const { data: rows } = await supabase.from("proof_review_comments").select("id, part, page, line, tag, comment, resolved").eq("review_id", row.id).order("position");
+  if (!row) return { available: isAdmin, note: shown, review: null, ai: null, score: null };
+  const asked = row.status === "pending" ? await checkRequest(supabase, userId, code, n, !!row.draft) : null;
+  const { data: rows } = await supabase.from("proof_review_comments").select("id, part, page, line, tag, comment, resolved, lost, sure").eq("review_id", row.id).order("position");
   const comments: ReviewComment[] = (rows ?? [])
     .filter((c) => TAG_SET.has(c.tag as ReviewTag))
-    .map((c) => ({ id: c.id as string, part: c.part as string | null, page: c.page as number | null, line: c.line as string | null, tag: c.tag as ReviewTag, comment: c.comment as string, resolved: !!c.resolved }));
+    .map((c) => ({ id: c.id as string, part: c.part as string | null, page: c.page as number | null, line: c.line as string | null, tag: c.tag as ReviewTag, comment: c.comment as string, resolved: !!c.resolved, lost: (c.lost as number | null) ?? null, sure: c.sure !== false }));
   const read = row.note_modified_at ? new Date(row.note_modified_at as string).getTime() : 0;
   return {
     available: isAdmin,
@@ -369,14 +375,58 @@ async function reviewState(supabase: Sb, userId: string, isAdmin: boolean, code:
     review: {
       id: row.id as string,
       file: (row.solution_name as string | null) ?? "",
-      status: row.status as ProofReview["status"],
+      status: asked?.failed ? "failed" : (row.status as ProofReview["status"]),
       requestedAt: row.requested_at as string,
       doneAt: row.done_at as string | null,
       summary: row.summary as string | null,
-      error: row.error as string | null,
+      error: asked?.failed ?? (row.error as string | null),
       stale: !!note?.modified_at && !!read && new Date(note.modified_at).getTime() > read,
       comments,
     },
+    ai: asked?.ai ?? null,
+    score: row.status === "done" ? await scoreOf(supabase, userId, code, n, row) : null,
+  };
+}
+
+/** The AI request behind an uploaded solution: when it will be answered, or why it failed. */
+async function checkRequest(supabase: Sb, userId: string, code: string, n: string, resume: boolean): Promise<{ ai: ProofReviewState["ai"]; failed: string | null } | null> {
+  const { data: r } = await supabase
+    .from("ai_requests")
+    .select("id, status, attempts, error")
+    .match({ user_id: userId, kind: "check", dedupe: `${code}|${semester.semester}|${n}` })
+    .order("requested_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!r) return null;
+  if (r.status === "failed") return { ai: null, failed: (r.error as string | null) ?? "משהו השתבש" };
+  const admin = adminClient();
+  if (r.status === "running" || !admin) return { ai: { when: r.status === "running" ? "now" : nextRun(israelNow().minutes), requestId: r.id as string, resume: false }, failed: null };
+  const store = adminStore(admin);
+  const [state, spent] = await Promise.all([store.state(userId), store.spent(userId)]);
+  const now = israelNow();
+  const when = whenFor(gate(state, spent, { date: now.date, iso: new Date().toISOString() }), r.attempts as number, now.minutes);
+  // some of it is already read: the next run goes on from there
+  return { ai: { when, requestId: r.id as string, resume: resume && when === "now" }, failed: null };
+}
+
+/** The grade range of a finished check, next to the one before it and to the real grade. */
+async function scoreOf(supabase: Sb, userId: string, code: string, n: string, row: { id: unknown; requested_at: unknown; sheet_parts: unknown; result: unknown }): Promise<ProofReviewState["score"]> {
+  const parts = readResults(row.result);
+  if (!parts.length) return null;
+  const sheet = readSheetParts(row.sheet_parts);
+  const key = { user_id: userId, course_code: code, semester: semester.semester, n };
+  const [{ data: prev }, { data: p }] = await Promise.all([
+    supabase.from("proof_reviews").select("sheet_parts, result").match({ ...key, status: "done" }).not("result", "is", null).lt("requested_at", row.requested_at as string).order("requested_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("assignment_progress").select("grade").match(key).maybeSingle(),
+  ]);
+  const before = readResults(prev?.result);
+  const { of } = weights(parts, sheet);
+  return {
+    estimate: estimate(parts, sheet),
+    parts: parts.map((r) => ({ ...r, weight: of.get(r.part) ?? 0 })),
+    before: estimate(before, readSheetParts(prev?.sheet_parts)),
+    rounds: compareRounds(before, parts),
+    grade: (p?.grade as number | null | undefined) ?? null,
   };
 }
 
@@ -409,6 +459,8 @@ export async function requestProofReview(code: string, n: string, file: { path: 
     // the note is optional here: it only lets the tab say later that the solution changed
     const note = await solutionNote(supabase, userId, code, n).catch(() => null);
     const sheet = await sheetForTask(supabase, code, n);
+    const check = sheet ? (await getSubmitStates(code, [n], (await getCourses()).find((c) => c.code === code)?.assignments ?? []))[n] : null;
+    const sheet_parts: SheetPoints[] = check?.questions.flatMap((q) => q.items.map((i) => ({ part: i.key, points: q.points }))) ?? [];
     const row = {
       solution_path: path,
       solution_name: String(file.name ?? "").trim().slice(0, 200) || "פתרון",
@@ -416,6 +468,9 @@ export async function requestProofReview(code: string, n: string, file: { path: 
       note_id: note?.id ?? null,
       note_modified_at: note?.modified_at ?? null,
       sheet_url: sheet?.url ?? null,
+      sheet_parts,
+      // what was read from an earlier file says nothing about this one
+      draft: null,
       requested_at: new Date().toISOString(),
     };
     const waiting = (before ?? []).find((r) => r.status === "pending");
@@ -423,6 +478,9 @@ export async function requestProofReview(code: string, n: string, file: { path: 
     else must(await supabase.from("proof_reviews").insert({ ...key, ...row }));
     const old = (before ?? []).map((r) => r.solution_path as string).filter((p) => p && p !== path);
     if (old.length) await admin.storage.from(BUCKET).remove(old).catch(() => {});
+    const id = await adminStore(admin).open(userId, "check", `${code}|${semester.semester}|${n}`, { course: code, semester: semester.semester, n });
+    // a new file gets its own tries
+    must(await admin.from("ai_requests").update({ attempts: 0, requested_at: row.requested_at }).match({ id, status: "waiting" }));
     return reviewState(supabase, userId, isAdmin, code, n);
   });
 }

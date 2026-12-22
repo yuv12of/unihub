@@ -3,7 +3,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { AssignmentQuestions, type TrackedAssignment } from "@/components/AssignmentQuestions";
 import { CitationFinder, CiteCheck, type OpenInBook } from "@/components/Citations";
-import { Hints, ProofReviewPanel } from "@/components/StudyHelp";
+import { ProofReviewPanel } from "@/components/SolutionCheck";
+import { Hints } from "@/components/StudyHelp";
 import { CheckedNotes } from "@/components/CheckedNotes";
 import { TOOLS, pickTool, type Tool } from "@/lib/assignmentTools";
 const KEY = "assignment:tool";
