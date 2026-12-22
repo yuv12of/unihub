@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chevron } from "@/components/Icon";
+import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tabs as TabsRoot, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const get = (k: string) => {
   try {
@@ -43,27 +46,26 @@ export function Fold({
     const v = get(`fold:${id}`);
     if (v != null) setOpen(v === "1");
   }, [id]);
-  const toggle = () =>
-    setOpen((o) => {
-      set(`fold:${id}`, o ? "0" : "1");
-      return !o;
-    });
   return (
-    <section className={bare ? className : `panel overflow-hidden ${className}`}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        className={`flex w-full items-center gap-3 text-start ${bare ? "mb-3" : "px-4 py-3.5 sm:px-5"}`}
-      >
-        <span className="min-w-0 flex-1">
-          <span className="section-title block">{title}</span>
-          {summary && !open && <span className="mt-0.5 block truncate text-sm text-ink-soft">{summary}</span>}
-        </span>
-        <Chevron open={open} className="size-5" />
-      </button>
-      {open && <div className={bare ? "" : "border-t border-rule px-4 pb-4 pt-3 sm:px-5"}>{children}</div>}
-    </section>
+    <Collapsible
+      open={open}
+      onOpenChange={(o) => {
+        set(`fold:${id}`, o ? "1" : "0");
+        setOpen(o);
+      }}
+      asChild
+    >
+      <section className={bare ? className : `panel overflow-hidden ${className}`}>
+        <CollapsibleTrigger className={`flex w-full items-center gap-3 text-start ${bare ? "mb-3" : "px-4 py-3.5 sm:px-5"}`}>
+          <span className="min-w-0 flex-1">
+            <span className="section-title block">{title}</span>
+            {summary && !open && <span className="mt-0.5 block truncate text-sm text-ink-soft">{summary}</span>}
+          </span>
+          <Chevron open={open} className="size-5" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className={bare ? "" : "border-t border-rule px-4 pb-4 pt-3 sm:px-5"}>{children}</CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 
@@ -106,29 +108,24 @@ export function Tabs({
     row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [cur, row]);
   return (
-    <div>
+    <TabsRoot value={cur} onValueChange={choose}>
       <div className="sticky top-[calc(env(safe-area-inset-top)+3.4rem)] z-[5] -mx-4 mb-6 border-b border-rule bg-bg/90 backdrop-blur sm:mx-0 lg:top-0">
-      <div ref={row} role="tablist" className="scroll-fade flex gap-1 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] sm:px-0">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            type="button"
-            aria-selected={cur === t.key}
-            onClick={() => choose(t.key)}
-            className={`relative min-h-11 shrink-0 whitespace-nowrap px-3 py-2.5 text-sm transition-colors ${
-              cur === t.key ? "font-semibold text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-ink" : "text-ink-soft hover:text-ink"
-            }`}
-          >
-            {t.label}
-            {t.badge ? <span className="ms-1.5 rounded-full bg-primary px-1.5 text-[11px] font-semibold text-on-accent">{t.badge}</span> : null}
-          </button>
-        ))}
-      </div>
+        <TabsList ref={row} className="scroll-fade overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] sm:px-0">
+          {tabs.map((t) => (
+            <TabsTrigger key={t.key} value={t.key}>
+              {t.label}
+              {t.badge ? <Badge className="ms-1.5">{t.badge}</Badge> : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
       </div>
       {/* Only the open tab is mounted, so e.g. "what's new" is marked read only when you look at it. */}
-      <div role="tabpanel">{tabs.find((t) => t.key === cur)?.panel}</div>
-    </div>
+      {tabs.map((t) => (
+        <TabsContent key={t.key} value={t.key}>
+          {t.panel}
+        </TabsContent>
+      ))}
+    </TabsRoot>
   );
 }
 

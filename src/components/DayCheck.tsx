@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import { useState, useTransition } from "react";
 import { saveDayCheck, setRhythmOff } from "@/app/act";
 import { Icon } from "@/components/Icon";
@@ -119,16 +120,15 @@ export function DayCheck({
         <legend className="sr-only">אנרגיה</legend>
         <div className="grid grid-cols-5 gap-1.5">
           {ENERGY.map((e) => (
-            <button
+            <Toggle variant="chip"
               key={e.n}
-              type="button"
-              aria-pressed={energy === e.n}
-              onClick={() => setEnergy(e.n)}
-              className="chip flex-col justify-center !gap-0 px-1 py-1.5 leading-tight"
+              pressed={energy === e.n}
+              onPressedChange={() => setEnergy(e.n)}
+              className="flex-col justify-center !gap-0 px-1 py-1.5 leading-tight"
             >
               <span className="text-base font-semibold tabular-nums">{e.n}</span>
               <span className="text-[11px]">{e.label}</span>
-            </button>
+            </Toggle>
           ))}
         </div>
       </fieldset>
@@ -139,9 +139,9 @@ export function DayCheck({
             <legend className="text-sm font-medium">מה הפריע? <span className="font-normal text-ink-soft">(אפשר לדלג)</span></legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {BLOCKERS.map((b) => (
-                <button key={b.id} type="button" aria-pressed={blockers.includes(b.id)} onClick={() => toggle(b.id)} className="chip text-sm">
+                <Toggle variant="chip" key={b.id} pressed={blockers.includes(b.id)} onPressedChange={() => toggle(b.id)} className="text-sm">
                   {b.label}
-                </button>
+                </Toggle>
               ))}
             </div>
           </fieldset>
@@ -149,9 +149,9 @@ export function DayCheck({
             <legend className="text-sm font-medium">מתי היית הכי מרוכז?</legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {BANDS.map((b) => (
-                <button key={b.id} type="button" aria-pressed={band === b.id} onClick={() => setBand(band === b.id ? null : b.id)} className="chip text-sm">
+                <Toggle variant="chip" key={b.id} pressed={band === b.id} onPressedChange={() => setBand(band === b.id ? null : b.id)} className="text-sm">
                   {b.label}
-                </button>
+                </Toggle>
               ))}
             </div>
           </fieldset>

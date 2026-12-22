@@ -12,6 +12,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ChoiceChips } from "@/components/ui/choice-chips";
+import { Toggle } from "@/components/ui/toggle";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Fold, Tabs } from "@/components/Fold";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -63,6 +68,9 @@ const COURSES = [
 export function Gallery() {
   const [result, setResult] = useState("");
   const [session, setSession] = useState(false);
+  const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
+  const [filter, setFilter] = useState<"all" | "open" | "done">("open");
+  const [pinned, setPinned] = useState(false);
   const confirm = useConfirm();
   return (
     <div className="max-w-3xl">
@@ -171,6 +179,54 @@ export function Gallery() {
           <Spinner /> שומר…
         </Button>
       </Row>
+      <Row title="מבנה">
+        <ChoiceChips
+          aria-label="בהיר / כהה"
+          variant="seg"
+          value={theme}
+          onChange={setTheme}
+          options={[
+            { value: "system", label: "אוטומטי" },
+            { value: "light", label: "בהיר" },
+            { value: "dark", label: "כהה" },
+          ]}
+        />
+        <ChoiceChips
+          aria-label="סינון"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "הכול" },
+            { value: "open", label: "פתוחות" },
+            { value: "done", label: "הוגשו" },
+          ]}
+        />
+        <Toggle variant="chip" pressed={pinned} onPressedChange={setPinned}>
+          נעוץ
+        </Toggle>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="icon" variant="outline" aria-label="מחיקה">
+              ✕
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>מחיקה</TooltipContent>
+        </Tooltip>
+        <Skeleton className="h-10 w-40" />
+      </Row>
+      <section className="mt-8 grid gap-6">
+        <Tabs
+          id="dev-ui"
+          tabs={[
+            { key: "a", label: "סקירה", panel: <p className="text-sm">תוכן הלשונית הראשונה.</p> },
+            { key: "b", label: "מטלות", badge: 3, panel: <p className="text-sm">שלוש מטלות פתוחות.</p> },
+            { key: "c", label: "מפגשים", panel: <p className="text-sm">מפגש הנחיה ביום ראשון.</p> },
+          ]}
+        />
+        <Fold id="dev-ui-fold" title="חלק מתקפל" summary="3 פריטים">
+          <p className="text-sm">תוכן שמתקפל ונשמר במכשיר.</p>
+        </Fold>
+      </section>
       <Row title="חלונות מהאפליקציה">
         <Button variant="outline" onClick={() => setSession(true)}>
           עריכת מפגש לימוד

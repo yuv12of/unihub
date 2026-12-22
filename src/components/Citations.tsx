@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useEffect, useMemo, useState } from "react";
 import { getCiteSource, getStatements, toggleCheck } from "@/app/act";
 import type { CiteSource } from "@/app/studyToolActions";
@@ -210,9 +211,9 @@ export function CiteCheck({ code, n, checks: initial, onOpen }: { code: string; 
                   <li key={`${c.num}:${i}`}>
                     <StatementCard st={st} nth={nthOf(list, st)} onOpen={onOpen}>
                       {i === 0 && (
-                        <button type="button" disabled={pending} onClick={() => void remove(c)} className="btn-ghost -my-1 shrink-0 !min-h-8 !px-2 text-xs" title={c.by === "me" ? "הוספתי ביד" : "זוהה בכתב היד"}>
+                        <IconTip label={c.by === "me" ? "הוספתי ביד" : "זוהה בכתב היד"}><button type="button" disabled={pending} onClick={() => void remove(c)} className="btn-ghost -my-1 shrink-0 !min-h-8 !px-2 text-xs">
                           {c.by === "me" ? "הסרה" : "לא ציטטתי"}
-                        </button>
+                        </button></IconTip>
                       )}
                     </StatementCard>
                   </li>

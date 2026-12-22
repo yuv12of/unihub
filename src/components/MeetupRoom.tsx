@@ -1,5 +1,7 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
+import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { editMeeting, meetupQuestionsToStuck, saveMeetupLinks, saveMeetupNote, setMeetupAsked, setMeetupAttended } from "@/app/act";
@@ -322,10 +324,10 @@ function Notes({ data, now, live, body, setBody }: { data: MeetupData; now: numb
     <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-rule p-2">
         {live && data.start && (
-          <button type="button" onClick={() => insert(`${stamp(data.start!, now)} `, true)} className="chip text-sm" title="סימון זמן: אותו סימון מוצא את המקום בהקלטה">
+          <IconTip label="סימון זמן: אותו סימון מוצא את המקום בהקלטה"><button type="button" onClick={() => insert(`${stamp(data.start!, now)} `, true)} className="chip text-sm">
             <Icon name="timer" className="size-4" />
             זמן
-          </button>
+          </button></IconTip>
         )}
         <button type="button" onClick={() => insert(`${MARK_Q} `, true)} className="chip text-sm">
           {MARK_Q} לא הבנתי
@@ -333,9 +335,9 @@ function Notes({ data, now, live, body, setBody }: { data: MeetupData; now: numb
         <button type="button" onClick={() => insert(`${MARK_EXAM} `, true)} className="chip text-sm">
           {MARK_EXAM} חשוב לבחינה
         </button>
-        <button type="button" onClick={() => setMath(!math)} aria-pressed={math} className="chip text-sm md:hidden">
+        <Toggle variant="chip" onPressedChange={() => setMath(!math)} pressed={math} className="text-sm md:hidden">
           ∑ סימנים
-        </button>
+        </Toggle>
         <span className="mx-1 hidden h-6 w-px bg-rule md:block" aria-hidden />
         <div className={`${math ? "flex" : "hidden md:flex"} w-full flex-wrap gap-1 md:w-auto`} dir="ltr" aria-label="סימנים">
           {MATH_KEYS.map((k) => (
@@ -450,12 +452,12 @@ function WrapUp({ data, body, now }: { data: MeetupData; body: string; now: numb
       <h2 className="section-title">סיכום המפגש</h2>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span>הייתי במפגש?</span>
-        <button type="button" aria-pressed={attended === true} onClick={() => mark(true)} className="chip">
+        <Toggle variant="chip" pressed={attended === true} onPressedChange={() => mark(true)}>
           כן
-        </button>
-        <button type="button" aria-pressed={attended === false} onClick={() => mark(false)} className="chip">
+        </Toggle>
+        <Toggle variant="chip" pressed={attended === false} onPressedChange={() => mark(false)}>
           פספסתי
-        </button>
+        </Toggle>
         <NotHeldButton data={data} now={now} className="chip" label="המפגש לא התקיים" />
       </div>
       {attended === false && (

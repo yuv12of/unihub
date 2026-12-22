@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useState, useTransition } from "react";
 import { answerFollow, followUser, removeFollower, saveShare, searchPeople, unfollow, type ShareSettings } from "@/app/act";
 import { Avatar } from "@/components/Avatar";
@@ -63,9 +64,9 @@ export function PersonActions({ id, iFollow, followsMe }: { id: string; iFollow:
         </button>
       )}
       {followsMe === "accepted" && (
-        <button disabled={pending} onClick={() => start(() => removeFollower(id))} className={quiet} title="הסרה מהעוקבים שלך">
+        <IconTip label="הסרה מהעוקבים שלך"><button disabled={pending} onClick={() => start(() => removeFollower(id))} className={quiet}>
           הסרה
-        </button>
+        </button></IconTip>
       )}
     </span>
   );

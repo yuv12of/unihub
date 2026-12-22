@@ -1,5 +1,6 @@
 "use client";
 
+import { ChoiceChips } from "@/components/ui/choice-chips";
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addHobbyItem, createHobby, deleteHobby, deleteHobbyItem, deleteHobbyLog, logHobby, updateHobby, updateHobbyItem } from "@/app/act";
@@ -159,12 +160,14 @@ export function QuickLog({ hobbyId, items = [], compact = false }: { hobbyId: st
   const { pending, error, run } = useRun();
   const [more, setMore] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [mood, setMood] = useState<string | null>(null);
   const log = (minutes: number, extra: { note?: string; mood?: number | null; item_id?: string | null; date?: string } = {}) =>
     run(
       () => logHobby({ hobby_id: hobbyId, minutes, ...extra }),
       () => {
         setDone(`נרשמו ${minutesText(minutes)}`);
         setMore(false);
+        setMood(null);
         setTimeout(() => setDone(null), 2500);
       },
     );
@@ -230,14 +233,14 @@ export function QuickLog({ hobbyId, items = [], compact = false }: { hobbyId: st
           </label>
           <fieldset className="sm:col-span-2">
             <legend className="text-ink-soft">איך היה?</legend>
-            <div className="mt-1 flex gap-3">
-              {["😣", "😕", "🙂", "😊", "🤩"].map((e, i) => (
-                <label key={e} className="cursor-pointer text-xl">
-                  <input type="radio" name="mood" value={i + 1} className="peer sr-only" />
-                  <span className="rounded-full p-1 opacity-50 peer-checked:bg-bg peer-checked:opacity-100">{e}</span>
-                </label>
-              ))}
-            </div>
+            <ChoiceChips
+              aria-label="איך היה?"
+              name="mood"
+              className="mt-1"
+              value={mood}
+              onChange={setMood}
+              options={["😣", "😕", "🙂", "😊", "🤩"].map((e, i) => ({ value: String(i + 1), label: <span className="text-xl">{e}</span>, ariaLabel: `מצב רוח ${i + 1} מתוך 5` }))}
+            />
           </fieldset>
           <div className="sm:col-span-2">
             <button disabled={pending} className="rounded-lg bg-ink px-4 py-2 font-medium text-bg">

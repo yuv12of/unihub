@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTip } from "@/components/IconTip";
 import { useState, useTransition } from "react";
 import { editMeeting, restoreMeeting } from "@/app/act";
 import { Icon } from "@/components/Icon";
@@ -161,7 +162,7 @@ export function MeetingEditButton({ target, label = false }: { target: MeetingEd
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <>
-      <button
+      <IconTip label="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"><button
         type="button"
         onClick={() => setOpen(true)}
         className={
@@ -170,11 +171,11 @@ export function MeetingEditButton({ target, label = false }: { target: MeetingEd
             : "grid size-9 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-bg hover:text-ink [@media(pointer:coarse)]:size-11"
         }
         aria-label={`שינוי מועד: ${target.title}`}
-        title="האוניברסיטה שינתה את המפגש? אפשר לעדכן כאן"
+       
       >
         <Icon name="pencil" className={label ? "size-3" : "size-4"} />
         {label && "שינוי מועד"}
-      </button>
+      </button></IconTip>
       {open && <MeetingEditor target={target} onClose={() => setOpen(false)} onDone={setMsg} />}
       {msg && (
         <span className="sr-only" role="status">

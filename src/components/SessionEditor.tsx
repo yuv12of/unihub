@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import { useState, useTransition } from "react";
 import { setSessionCut, setSessionMove } from "@/app/act";
 import { Icon } from "@/components/Icon";
@@ -107,11 +108,11 @@ export function SessionEditor({
               <legend className="mb-2 text-ink-soft">קורס</legend>
               <div className="flex flex-wrap items-center gap-1.5">
                 {courses.map((c) => (
-                  <button key={c.code} type="button" aria-pressed={code === c.code} onClick={() => setCode(c.code)} className="chip gap-1.5 text-sm">
+                  <Toggle variant="chip" key={c.code} pressed={code === c.code} onPressedChange={() => setCode(c.code)} className="gap-1.5 text-sm">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
                     {c.short}
                     {c.code === plannedCode && <span className="text-xs text-ink-soft">(בתוכנית)</span>}
-                  </button>
+                  </Toggle>
                 ))}
               </div>
               {swapped && plannedKind !== "routine" && (
@@ -136,9 +137,9 @@ export function SessionEditor({
             <legend className="mb-2 text-ink-soft">אורך</legend>
             <div className="flex flex-wrap items-center gap-1.5">
               {LENGTHS.map((m) => (
-                <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)} className="chip text-sm">
+                <Toggle variant="chip" key={m} pressed={minutes === m} onPressedChange={() => setMinutes(m)} className="text-sm">
                   {duration(m)}
-                </button>
+                </Toggle>
               ))}
               <input
                 type="number"

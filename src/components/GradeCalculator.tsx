@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure } from "@/components/Disclosure";
 import { Chevron } from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -53,14 +54,13 @@ export function GradeCalculator({ rows, max, color, hint, className = "border-t 
     needed <= 60 ? "60 (המינימום למעבר)" : needed > 100 ? "יותר מ־100, כלומר לא אפשרי עם המטלות האלה" : String(needed);
 
   return (
-    <details className={`group px-5 py-4 ${className}`}>
-      <summary className="summary-clean flex min-h-10 items-center gap-2 text-sm font-semibold">
+    <Disclosure className={`group px-5 py-4 ${className}`} summaryClassName="flex min-h-10 items-center gap-2 text-sm font-semibold" summary={<>
         <span className="flex-1">
           מחשבון ציון
           {hint && <span className="block text-xs font-normal text-ink-soft">{hint}</span>}
         </span>
         <Chevron />
-      </summary>
+      </>}>
       <div className="mt-3 space-y-3 text-sm">
         <ul className="space-y-1.5">
           {rows
@@ -131,6 +131,6 @@ export function GradeCalculator({ rows, max, color, hint, className = "border-t 
           לפי הכלל הרגיל באו״פ: המטלות שהוגשו נספרות לפי המשקל שלהן עד {max} נקודות. כללים מיוחדים של הקורס מופיעים למטה.
         </p>
       </div>
-    </details>
+    </Disclosure>
   );
 }

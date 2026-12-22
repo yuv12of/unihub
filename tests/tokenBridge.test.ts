@@ -54,4 +54,9 @@ describe("shadcn token bridge", () => {
     const layered = /@layer components \{\s*:root\[data-style="glass"\] \.overlay-surface/;
     expect(css).toMatch(layered);
   });
+
+  it("turns chevrons only inside a Disclosure, not inside Fold (which rotates its own)", () => {
+    expect(css).toContain("[data-disclosure][data-state=open] > [data-slot=collapsible-trigger] .chev-rot");
+    expect(css).not.toContain("[data-slot=collapsible][data-state=open] > [data-slot=collapsible-trigger] .chev-rot");
+  });
 });
