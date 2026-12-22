@@ -80,9 +80,11 @@ export function hintLog(rows: { n: string; part: string; topic: string | null; l
 
 // ---------- proof review ----------
 
-export type ReviewTag = "gap" | "notation" | "citation" | "slip" | "ok";
-export const TAGS: ReviewTag[] = ["gap", "citation", "slip", "notation", "ok"];
+export type ReviewTag = "wrong" | "missing" | "gap" | "notation" | "citation" | "slip" | "ok";
+export const TAGS: ReviewTag[] = ["wrong", "gap", "citation", "slip", "notation", "missing", "ok"];
 export const TAG_LABEL: Record<ReviewTag, string> = {
+  wrong: "תוצאה שגויה",
+  missing: "לא נענה",
   gap: "פער בנימוק",
   citation: "ציטוט",
   slip: "טעות חישוב",
@@ -99,6 +101,10 @@ export interface ReviewComment {
   tag: ReviewTag;
   comment: string;
   resolved: boolean;
+  /** percent of the part's points it probably costs; null in a review without an estimate */
+  lost: number | null;
+  /** false: only one of the two looks found it */
+  sure: boolean;
 }
 
 export interface ProofReview {

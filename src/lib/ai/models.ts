@@ -1,6 +1,6 @@
 /** Which Claude model does which job, and what it costs. Client-safe: no keys, no calls. */
 export type ModelId = "claude-opus-5-6" | "claude-sonnet-5-6" | "claude-haiku-5-5";
-export type AiKind = "hints";
+export type AiKind = "hints" | "check";
 
 export interface Usage {
   input: number;
@@ -9,10 +9,12 @@ export interface Usage {
   cacheRead: number;
 }
 
-export const MODELS: Record<AiKind, ModelId> = { hints: "claude-sonnet-5-6" };
-export const KIND_LABEL: Record<AiKind, string> = { hints: "רמזים" };
+export const MODELS: Record<AiKind, ModelId> = { hints: "claude-sonnet-5-6", check: "claude-opus-5-6" };
+/** Reads what the checker wrote and stops a comment that gives the correction away. */
+export const GUARD_MODEL: ModelId = "claude-haiku-5-5";
+export const KIND_LABEL: Record<AiKind, string> = { hints: "רמזים", check: "בדיקת פתרון" };
 /** Colour follows the task, so it stays the same whatever else is on the chart. */
-export const KIND_COLOR: Record<AiKind, string> = { hints: "var(--c-blue)" };
+export const KIND_COLOR: Record<AiKind, string> = { hints: "var(--c-blue)", check: "var(--c-orange)" };
 
 type Price = Usage;
 /** USD per million tokens (platform.claude.com/docs/en/about-claude/pricing, 22.12.2026). */

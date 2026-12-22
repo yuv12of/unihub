@@ -28,6 +28,17 @@ describe("makeClaude", () => {
     expect(o.signal).toBeInstanceOf(AbortSignal);
     expect(o.timeout).toBeGreaterThan(5000);
   });
+  it("sends several PDFs in order, caches them after the last one, and passes the effort", async () => {
+    const { create, claude } = sdk({});
+    await claude({ ...ask, pdfUrl: undefined, pdfUrls: ["https://x.test/a.pdf", "https://x.test/b.pdf"], effort: "high" });
+    const body = create.mock.calls[0][0] as { messages: { content: object[] }[]; output_config: object };
+    expect(body.messages[0].content).toEqual([
+      { type: "document", source: { type: "url", url: "https://x.test/a.pdf" } },
+      { type: "document", source: { type: "url", url: "https://x.test/b.pdf" }, cache_control: { type: "ephemeral" } },
+      { type: "text", text: "go" },
+    ]);
+    expect(body.output_config).toMatchObject({ effort: "high" });
+  });
   it("skips thinking blocks", async () => {
     const { claude } = sdk({ content: [{ type: "thinking", thinking: "…" }, { type: "text", text: '{"a":2}' }] });
     expect((await claude(ask)).data).toEqual({ a: 2 });

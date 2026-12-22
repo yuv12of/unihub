@@ -52,7 +52,7 @@ function world(over: { owner?: boolean; spent?: number[]; logFails?: boolean; ms
       await c.ask({ model: "claude-sonnet-5-6", system: "", text: "", schema: {}, maxTokens: 1 });
       return { title: "t", body: "b", url: "/x" };
     });
-  const deps = { store, ask: over.ask === null ? null : ask, handlers: { hints: handler }, now: { date: "2026-12-22", iso: new Date(T0).toISOString() }, deadline: Date.now() + (over.msLeft ?? 280_000) };
+  const deps = { store, ask: over.ask === null ? null : ask, handlers: { hints: handler, check: handler }, now: { date: "2026-12-22", iso: new Date(T0).toISOString() }, deadline: Date.now() + (over.msLeft ?? 280_000) };
   return { row, log, deps, ask, state: () => state, steal: () => (holder = "someone else") };
 }
 
