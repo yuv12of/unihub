@@ -448,7 +448,7 @@ export async function requestProofReview(code: string, n: string, file: { path: 
     if (!isAdmin) throw new Error("בדיקת פתרונות זמינה כרגע רק בחשבון הראשי");
     const path = String(file?.path ?? "");
     if (!path.startsWith(`${userId}/${code}/${semesterSlug(semester.semester)}/`) || path.includes("..")) throw new Error("נתיב לא תקין");
-    if (!/\.pdf$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF");
+    if (!/\.(pdf|docx)$/i.test(path)) throw new Error("מעלים את הפתרון כקובץ PDF או Word (docx)");
     const admin = adminClient();
     if (!admin) throw new Error("העלאת קבצים לא מוגדרת באתר (חסר מפתח שרת)");
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };

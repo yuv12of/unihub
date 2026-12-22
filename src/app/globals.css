@@ -738,7 +738,8 @@ main:has(.page-wide) { max-width: none; }
    view that sets bg-surface) still win. */
 @layer components {
   :root[data-style="glass"] .overlay-surface {
-    background: var(--panel-bg);
+    /* denser than a panel: a white book page may be right behind it */
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.2);
     backdrop-filter: blur(18px) saturate(1.2);
   }

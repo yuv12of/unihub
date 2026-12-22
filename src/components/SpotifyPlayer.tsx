@@ -137,8 +137,8 @@ export function SpotifyControls({
           <div className="grid size-14 shrink-0 place-items-center rounded-lg bg-rule/60 text-ink-soft"><Icon name="headphones" className="size-7" /></div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{p?.title ?? "שום דבר לא מתנגן"}</p>
-          <p className="truncate text-sm text-ink-soft">{p ? p.artist : sp?.device ? sp.device.name : "פתחו את Spotify באחד המכשירים"}</p>
+          <p dir="auto" className="truncate text-right font-medium">{p?.title ?? "שום דבר לא מתנגן"}</p>
+          <p dir="auto" className="truncate text-right text-sm text-ink-soft">{p ? p.artist : sp?.device ? sp.device.name : "פתחו את Spotify באחד המכשירים"}</p>
         </div>
         <div role="group" aria-label="שליטה בנגינה" className="flex shrink-0 items-center gap-1" dir="ltr">
           <button type="button" aria-label="הקודם" onClick={() => send({ cmd: "previous" })} className="grid size-9 place-items-center rounded-full hover:bg-rule/60">
@@ -221,7 +221,7 @@ export function SpotifyControls({
           />
         </div>
       )}
-      {(err || sp?.error) && <p className="mt-2 text-xs text-red-700">{err ?? sp?.error}</p>}
+      {(err || sp?.error) && <p className="mt-2 text-xs text-bad">{err ?? sp?.error}</p>}
     </div>
   );
 }
@@ -275,8 +275,8 @@ export function MusicBar() {
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-rule/60 text-ink-soft"><Icon name="headphones" className="size-5" /></span>
             )}
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{p?.title ?? "Spotify"}</span>
-              <span className="block truncate text-xs text-ink-soft">
+              <span dir="auto" className="block truncate text-right text-sm font-medium">{p?.title ?? "Spotify"}</span>
+              <span dir="auto" className="block truncate text-right text-xs text-ink-soft">
                 {p ? `${p.artist}${sp?.device ? ` · ${sp.device.name}` : ""}` : sp?.device ? sp.device.name : "לחצו לבחירת מוזיקה"}
               </span>
             </span>
@@ -298,7 +298,7 @@ export function MusicBar() {
             </button>
           </div>
         </div>
-        {err && !open && <p className="px-4 pb-1 text-center text-xs text-red-700">{err}</p>}
+        {err && !open && <p className="px-4 pb-1 text-center text-xs text-bad">{err}</p>}
       </div>
       <ResponsiveDialog open={open} onOpenChange={setOpen} title="נגן Spotify">
         <SpotifyControls sp={sp} err={err} send={send} start={start} playlist={playlist} onPlaylist={setPlaylist} />

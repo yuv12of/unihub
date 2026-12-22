@@ -28,7 +28,7 @@ function setup(o: { parts?: string[]; first?: Record<string, V>; second?: Record
     want.forEach((p) => looked.add(p));
     return { data, usage };
   });
-  const job: CheckJob = { id: "r", solutionPath: "p", solutionUrl: "https://x.test/sol.pdf", sheetUrl: "https://x.test/sheet.pdf", sheet: parts.map((p) => ({ part: p, points: null })), draft: o.draft ?? { first: [], second: [] }, ...o.job };
+  const job: CheckJob = { id: "r", solutionPath: "p", solution: { pdf: "https://x.test/sol.pdf" }, sheetUrl: "https://x.test/sheet.pdf", sheet: parts.map((p) => ({ part: p, points: null })), draft: o.draft ?? { first: [], second: [] }, ...o.job };
   const handler = makeCheckHandler({
     job: async () => (o.job === null ? null : job),
     saveDraft: async (_j, d) => void saved.drafts.push(structuredClone(d)),
@@ -119,9 +119,16 @@ describe("the check handler", () => {
     expect(t.ask).toHaveBeenCalledTimes(1);
     expect(t.saved.results[0].state).toBe("problem");
   });
+  it("a Word solution goes in as text after the sheet, and paragraph numbers aren't shown as pages", async () => {
+    const blocks = [{ text: "[1] שאלה 1" }];
+    const s = setup({ first: { "1": "problem" }, second: { "1": "problem" }, job: { solution: { word: { blocks, unread: 0 } } } });
+    await s.run();
+    expect(s.ask.mock.calls[0][0]).toMatchObject({ pdfUrls: ["https://x.test/sheet.pdf"], parts: blocks });
+    expect(s.saved.comments[0]).toMatchObject({ page: null, line: "x = 1", sure: true });
+  });
   it("no sheet, an expired link or an unreadable file says so; nothing to check costs nothing", async () => {
     await expect(setup({ first: { "1": "right" }, job: { sheetUrl: null } }).run()).rejects.toBeInstanceOf(Unreadable);
-    await expect(setup({ first: { "1": "right" }, job: { solutionUrl: null } }).run()).rejects.toBeInstanceOf(Unreadable);
+    await expect(setup({ first: { "1": "right" }, job: { solution: null } }).run()).rejects.toBeInstanceOf(Unreadable);
     await expect(setup({ parts: ["1"], first: {} }).run()).rejects.toBeInstanceOf(Unreadable);
     const s = setup({ job: null });
     await s.run();

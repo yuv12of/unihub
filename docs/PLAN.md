@@ -190,4 +190,5 @@ SOLUTION CHECK (22.12, study desk part 2, migration 0052): the "בדיקה" tab 
 - A mistake counts only when both looks found it; otherwise "כדאי לבדוק", which only widens the range. The grade isn't stored: it is worked out from proof_reviews.result and sheet_parts.
 - proof_reviews.draft keeps what was already paid for when a run is cut; the next run goes on from there.
 - Not measured yet against real grades: the tab says "ניסיוני". The bar is in claude/STUDY-DESK-DESIGN.md. The real grade shows beside the range when it's entered.
-- PDF only (Word: export first). Not built: the iPad Shortcut for assignments, "ללמד אותי את זה" (needs the tutor), checking cited theorem numbers.
+- Word (docx) is read by lib/docxText.ts in the site itself: numbered paragraphs, automatic list numbers, equations as text, tables, footnotes, pictures in place. Checked against LibreOffice. What can't be read (drawn shapes, WMF equations) is marked, and the checker answers "unclear" there. Old .doc is refused.
+- Not built: the iPad Shortcut for assignments, "ללמד אותי את זה" (needs the tutor), checking cited theorem numbers.

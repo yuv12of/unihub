@@ -39,6 +39,16 @@ describe("makeClaude", () => {
     ]);
     expect(body.output_config).toMatchObject({ effort: "high" });
   });
+  it("sends the text and pictures of a Word file after the sheet, cached at the end", async () => {
+    const { create, claude } = sdk({});
+    await claude({ ...ask, pdfUrl: undefined, pdfUrls: ["https://x.test/a.pdf"], parts: [{ text: "[1] א" }, { image: { mediaType: "image/png", data: "AAA=" } }] });
+    expect((create.mock.calls[0][0] as { messages: { content: object[] }[] }).messages[0].content).toEqual([
+      { type: "document", source: { type: "url", url: "https://x.test/a.pdf" } },
+      { type: "text", text: "[1] א" },
+      { type: "image", source: { type: "base64", media_type: "image/png", data: "AAA=" }, cache_control: { type: "ephemeral" } },
+      { type: "text", text: "go" },
+    ]);
+  });
   it("skips thinking blocks", async () => {
     const { claude } = sdk({ content: [{ type: "thinking", thinking: "…" }, { type: "text", text: '{"a":2}' }] });
     expect((await claude(ask)).data).toEqual({ a: 2 });

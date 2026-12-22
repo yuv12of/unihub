@@ -18,12 +18,12 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "משהו הש
 
 /** PUT to a signed upload link (the same headers the other uploads use). */
 async function put(url: string, file: File) {
-  const r = await fetch(url, { method: "PUT", headers: { "Content-Type": file.type || "application/pdf", "x-upsert": "true" }, body: file });
+  const r = await fetch(url, { method: "PUT", headers: { "Content-Type": file.type || (/\.docx$/i.test(file.name) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf"), "x-upsert": "true" }, body: file });
   if (!r.ok) throw new Error("ההעלאה נכשלה. בדקו את החיבור ונסו שוב.");
 }
 
 /**
- * Solution check: I upload my solution as a PDF (exported from Notability) and get, usually within
+ * Solution check: I upload my solution (a PDF from Notability, or a Word file) and get, usually within
  * minutes, a grade range, a list of what to fix (the most points first) and the state of every part.
  * A comment points at the line; it never writes the corrected one.
  */
@@ -72,7 +72,8 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
 
   const send = async (f: File | undefined) => {
     if (!f) return;
-    if (!/\.pdf$/i.test(f.name)) return setErr("מעלים את הפתרון כקובץ PDF (ייצוא מ־Notability).");
+    if (/\.doc$/i.test(f.name)) return setErr("זה קובץ Word ישן (doc). שומרים אותו ב־Word כ־docx או כ־PDF ומעלים שוב.");
+    if (!/\.(pdf|docx)$/i.test(f.name)) return setErr("מעלים את הפתרון כקובץ PDF או Word.");
     if (f.size > ASSIGNMENT_FILE_MAX) return setErr("הקובץ גדול מ־50MB");
     setErr(null);
     setSlow(false);
@@ -116,7 +117,7 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
       <input
         ref={input}
         type="file"
-        accept=".pdf,application/pdf"
+        accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="sr-only"
         tabIndex={-1}
         aria-hidden
@@ -136,7 +137,7 @@ export function ProofReviewPanel({ code, n, label }: { code: string; n: string; 
       {state?.available && !r && (
         <div className="space-y-2">
           {upload("העלאת הפתרון לבדיקה", true)}
-          <p className="text-xs text-ink-soft">מייצאים את הפתרון מ־Notability או מ־Word כ־PDF ומעלים אותו כאן. בדיקה לוקחת כמה דקות.</p>
+          <p className="text-xs text-ink-soft">PDF מ־Notability או קובץ Word (docx). בדיקה לוקחת כמה דקות.</p>
         </div>
       )}
 

@@ -61,7 +61,7 @@ export function cleanLooks(raw: unknown, parts: string[]): Look[] {
       .filter((p) => !!p && KINDS.includes(p.kind as ProblemKind) && !!text(p.comment, 600))
       .slice(0, MAX_PROBLEMS)
       .map((p) => ({
-        page: Number.isInteger(p!.page) && (p!.page as number) >= 1 && (p!.page as number) <= 500 ? (p!.page as number) : null,
+        page: Number.isInteger(p!.page) && (p!.page as number) >= 1 && (p!.page as number) <= 5000 ? (p!.page as number) : null,
         line: text(p!.line, 300) || null,
         kind: p!.kind as ProblemKind,
         lost: pct(p!.lost),
@@ -76,14 +76,14 @@ export function cleanLooks(raw: unknown, parts: string[]): Look[] {
 
 export type Found = Problem & { part: string; sure: boolean };
 const lostBy = (l: Look) => (l.verdict === "missing" ? 100 : Math.min(100, l.problems.reduce((s, p) => s + p.lost, 0)));
-/** The two looks point at the same place: the same page, or one of them couldn't say. */
-const samePlace = (a: Problem, b: Problem) => a.page == null || b.page == null || Math.abs(a.page - b.page) <= 1;
+/** The two looks point at the same place, or one of them couldn't say where. */
+const samePlace = (a: Problem, b: Problem, near: number) => a.page == null || b.page == null || Math.abs(a.page - b.page) <= near;
 
 /**
  * Joins the first look with the second one. A mistake counts only when both looks, made separately,
- * found one in the same place; otherwise it is "worth a look": it costs nothing at best.
+ * found one in the same place (`near`: how many pages, or paragraphs of a Word file, apart); otherwise it is "worth a look": it costs nothing at best.
  */
-export function joinLooks(parts: string[], first: Look[], second: Look[]): { results: PartResult[]; found: Found[] } {
+export function joinLooks(parts: string[], first: Look[], second: Look[], near = 1): { results: PartResult[]; found: Found[] } {
   const a = new Map(first.map((l) => [l.part, l]));
   const b = new Map(second.map((l) => [l.part, l]));
   const keys = [...new Set([...parts, ...a.keys()])].sort(comparePart);
@@ -107,7 +107,7 @@ export function joinLooks(parts: string[], first: Look[], second: Look[]): { res
       continue;
     }
     const both = !!x && y?.verdict === "problem" && x.verdict === "problem";
-    const sure = both ? x.problems.map((p) => y.problems.some((q) => samePlace(p, q))) : one.problems.map(() => false);
+    const sure = both ? x.problems.map((p) => y.problems.some((q) => samePlace(p, q, near))) : one.problems.map(() => false);
     if (sure.some(Boolean)) {
       const mine = lostBy(x!);
       const theirs = lostBy(y!);
