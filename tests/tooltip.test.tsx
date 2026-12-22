@@ -26,4 +26,18 @@ describe("IconTip", () => {
     await act(async () => fireEvent.focus(screen.getByRole("button", { name: "מחיקה" })));
     expect((await screen.findByRole("tooltip")).textContent).toContain("מחיקה");
   });
+
+  it("keeps the same button when the label comes and goes (focus stays)", async () => {
+    const tree = (label?: string) => (
+      <IconTip label={label}>
+        <button type="button">✕</button>
+      </IconTip>
+    );
+    const { rerender } = render(tree("זוהה אוטומטית"));
+    const before = screen.getByRole("button");
+    before.focus();
+    rerender(tree(undefined));
+    expect(screen.getByRole("button")).toBe(before);
+    expect(document.activeElement).toBe(before);
+  });
 });

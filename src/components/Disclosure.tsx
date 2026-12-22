@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Chevron } from "@/components/Icon";
 
 /**
  * "Show more": a line you tap to open more below it. Replaces the native details element. Closed content stays in the
@@ -15,17 +16,22 @@ export function Disclosure({
   defaultOpen = false,
   className,
   summaryClassName,
+  chevron = false,
 }: {
   summary: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
   className?: string;
   summaryClassName?: string;
+  /** a small arrow after the summary, for summaries that are plain text (the native ▸ is gone) */
+  chevron?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className={cn("group", className)}>
-      <CollapsibleTrigger className={cn("block w-full cursor-pointer text-start", summaryClassName)}>{summary}</CollapsibleTrigger>
+    <Collapsible data-disclosure="" open={open} onOpenChange={setOpen} className={cn("group", className)}>
+      <CollapsibleTrigger className={cn("block w-full cursor-pointer text-start", summaryClassName)}>{summary}
+        {chevron && <Chevron className="ms-1 inline size-4 align-middle" />}
+      </CollapsibleTrigger>
       <CollapsibleContent forceMount hidden={!open}>
         {children}
       </CollapsibleContent>

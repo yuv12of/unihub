@@ -167,6 +167,7 @@ export function QuickLog({ hobbyId, items = [], compact = false }: { hobbyId: st
       () => {
         setDone(`נרשמו ${minutesText(minutes)}`);
         setMore(false);
+        setMood(null);
         setTimeout(() => setDone(null), 2500);
       },
     );

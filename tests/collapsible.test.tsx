@@ -28,4 +28,18 @@ describe("Disclosure", () => {
     );
     expect(screen.getByText("פרטי המטלה").closest("[hidden]")).toBeNull();
   });
+
+  it("marks itself as a disclosure (so the global chevron rule doesn't touch Fold)", () => {
+    const { container } = render(<Disclosure summary="עוד">x</Disclosure>);
+    expect(container.querySelector("[data-slot=collapsible]")!.hasAttribute("data-disclosure")).toBe(true);
+  });
+
+  it("can show a chevron cue on a plain-text summary", () => {
+    render(
+      <Disclosure summary="כעץ" chevron>
+        x
+      </Disclosure>,
+    );
+    expect(screen.getByRole("button", { name: /כעץ/ }).querySelector(".chev-rot")).not.toBeNull();
+  });
 });

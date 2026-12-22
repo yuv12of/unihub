@@ -11,16 +11,16 @@ type Named = { "aria-label"?: string; children?: ReactNode };
  */
 export function IconTip({ label, children }: { label?: string; children: ReactElement<Named> }) {
   const child = Children.only(children);
-  if (!label) return child;
   // words or numbers count as a visible name; a lone glyph like ✕ or ‹ doesn't
   const hasText = Children.toArray(child.props.children).some((c) => (typeof c === "string" || typeof c === "number") && /[\p{L}\p{N}]/u.test(String(c)));
-  const trigger = isValidElement<Named>(child) && !child.props["aria-label"] && !hasText ? cloneElement(child, { "aria-label": label }) : child;
+  const trigger = label && isValidElement<Named>(child) && !child.props["aria-label"] && !hasText ? cloneElement(child, { "aria-label": label }) : child;
   // its own provider, so it works on any page (and in tests), not only under the app layout
   return (
     <TooltipProvider delayDuration={300}>
-      <Tooltip>
+      {/* same tree with or without a label, so the button isn't remounted (keeps focus) when it changes */}
+      <Tooltip open={label ? undefined : false}>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        {label && <TooltipContent>{label}</TooltipContent>}
       </Tooltip>
     </TooltipProvider>
   );

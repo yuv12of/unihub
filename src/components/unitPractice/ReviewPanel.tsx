@@ -163,7 +163,7 @@ export function ReviewPanel({
           </div>
           <Tex src={c.comment} />
           {c.fix && (
-            <Disclosure className="mt-2 text-sm" summaryClassName="text-ink-soft" summary={<>איך לתקן</>}>
+            <Disclosure chevron className="mt-2 text-sm" summaryClassName="text-ink-soft" summary={<>איך לתקן</>}>
               <div className="mt-2">
                 <Tex src={c.fix} />
               </div>

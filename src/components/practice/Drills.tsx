@@ -245,7 +245,7 @@ function HeapDrillView({ seed, onFinish }: DrillProps) {
       <div className="mt-2">
         <ArrayRow values={d.start} />
       </div>
-      <Disclosure className="mt-2 text-sm text-ink-soft" summary={<>כעץ</>}>
+      <Disclosure chevron className="mt-2 text-sm text-ink-soft" summary={<>כעץ</>}>
         <TreeSvg root={heapTree(d.start)} />
       </Disclosure>
       <p className="mt-3 text-sm text-ink-soft">
