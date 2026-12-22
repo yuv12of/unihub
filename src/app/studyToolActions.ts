@@ -15,7 +15,7 @@ import { readingByCourse } from "@/lib/books";
 import { NUMBER_LIKE, isStatementList, parseStatements, type Statement } from "@/lib/statements";
 import { findSolutionNote, solutionNumbers } from "@/lib/submitCheck";
 import type { SubmitCheck } from "@/lib/submitState";
-import { PART, hintLog, hintPart, readLevels, type HintLogLine, type HintPart, type ProofReview, type ReviewComment, type ReviewTag } from "@/lib/studyTools";
+import { PART, hintLog, hintPart, missingParts, readLevels, type HintLogLine, type HintPart, type ProofReview, type ReviewComment, type ReviewTag } from "@/lib/studyTools";
 import { coursesFor, getProgress, progressKey } from "@/lib/progress";
 import { paceWindow, type PacePoint } from "@/lib/pace";
 import { getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trackerData";
@@ -205,6 +205,8 @@ export interface Hints {
   when: When | null;
   /** the saved request, for /api/ai/run when it can be answered now */
   requestId: string | null;
+  /** parts of the sheet that have no hints although the others do */
+  missing: string[];
   /** the assignment has no sheet of its own to write hints from */
   noSheet: boolean;
   /** why the last attempt to write them failed, as the scheduled task reported it */
@@ -242,7 +244,7 @@ async function queueHints(key: HintKey): Promise<Pick<Hints, "when" | "requestId
   }
 }
 const hintSubject = (k: HintKey) => `${k.course_code}|${k.semester}|${k.n}`;
-const NOT_ASKED = { requested: false, noSheet: false, error: null, when: null, requestId: null } as const;
+const NOT_ASKED = { requested: false, noSheet: false, error: null, when: null, requestId: null, missing: [] as string[] };
 
 /**
  * The hints of an assignment (only the opened ones travel). In the owner's account, opening this
@@ -255,7 +257,11 @@ export async function getHints(code: string, n: string, asked?: string): Promise
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };
     const { data, error } = await supabase.from("assignment_hints").select(HINT_COLS).match(key);
     if (error) throw new Error(missing(error.message) ? NOT_READY : error.message);
-    if (data?.length || !isAdmin) return { ...NOT_ASKED, available: isAdmin, parts: (data ?? []).map(hintPart) };
+    if (data?.length || !isAdmin) {
+      const { data: q } = data?.length ? await supabase.from("hint_requests").select("parts").match(key).maybeSingle() : { data: null };
+      const missing = missingParts((q?.parts as string[] | undefined) ?? [], (data ?? []).map((r) => r.part as string));
+      return { ...NOT_ASKED, available: isAdmin, parts: (data ?? []).map(hintPart), missing };
+    }
 
     if (asked) {
       if (!UUID.test(asked)) throw new Error("בקשה לא תקינה");

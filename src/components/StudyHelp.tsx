@@ -155,6 +155,9 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
             </ul>
           </div>
         ))}
+        {data && parts.length > 0 && data.missing.length > 0 && (
+          <p className="text-sm text-ink-soft">אין רמזים ל{data.missing.map(partTitle).join(", ")}: לא נכתב רמז שעובר את הבדיקה בלי לגלות את התשובה.</p>
+        )}
       </section>
 
       {log.length > 0 && (
