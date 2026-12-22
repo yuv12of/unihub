@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
@@ -285,9 +286,9 @@ export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boo
           <p className="text-sm text-ink-soft">התבניות שלי</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {templates.map((t) => (
-              <button key={t.id} type="button" onClick={() => fillFromMine(t)} className="chip" aria-pressed={tplId === t.id}>
+              <Toggle variant="chip" key={t.id} onPressedChange={() => fillFromMine(t)} pressed={tplId === t.id}>
                 {t.name}
-              </button>
+              </Toggle>
             ))}
           </div>
           {tpl && (
@@ -318,9 +319,9 @@ export function GoalNew({ startOpen = false, templates = [] }: { startOpen?: boo
         <p className="text-sm text-ink-soft">{templates.length > 0 ? "תבניות מוכנות" : "אפשר להתחיל מתבנית"}</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {TEMPLATES.map((t) => (
-            <button key={t.title} type="button" onClick={() => fillFrom(t)} className="chip" aria-pressed={!tplId && title === t.title}>
+            <Toggle variant="chip" key={t.title} onPressedChange={() => fillFrom(t)} pressed={!tplId && title === t.title}>
               {t.title}
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>
@@ -964,9 +965,9 @@ export function GoalSettings({ id, status, due, why, description }: { id: string
         <p className="text-sm text-ink-soft">סטטוס</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {(Object.keys(STATUSES) as GoalStatus[]).map((s) => (
-            <button key={s} type="button" disabled={pending} aria-pressed={status === s} onClick={() => run(() => updateGoal(id, { status: s }))} className="chip">
+            <Toggle variant="chip" key={s} disabled={pending} pressed={status === s} onPressedChange={() => run(() => updateGoal(id, { status: s }))}>
               {STATUSES[s]}
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>

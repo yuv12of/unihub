@@ -32,12 +32,12 @@ function inputTags(text: string): string[] {
   return tags;
 }
 
-// Visible native <input>s of a type. Hidden ones (sr-only) that drive styled chips are Phase 3 (ToggleGroup).
+// Native <input>s of a type, hidden ones included (chips use ChoiceChips / ToggleGroup).
 const visibleInputs = (type: string) =>
   [
     ...new Set(
       files(src)
-        .filter((f) => inputTags(readFileSync(f, "utf8")).some((tag) => tag.includes(`type="${type}"`) && !tag.includes("sr-only")))
+        .filter((f) => inputTags(readFileSync(f, "utf8")).some((tag) => tag.includes(`type="${type}"`)))
         .map((f) => basename(f)),
     ),
   ].sort();

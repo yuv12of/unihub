@@ -1,5 +1,7 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
+import { ChoiceChips } from "@/components/ui/choice-chips";
 import { useEffect, useState, useTransition } from "react";
 import { saveLook, saveProfile, type ProfileInput } from "@/app/act";
 import { PALETTES, STYLES, applyLook, normalizePalette, type LookPrefs, type PaletteKey, type StyleKey } from "@/lib/themes";
@@ -209,46 +211,46 @@ export function LookPicker({ initial, part = "look" }: { initial: LookPrefs; par
       <div className="flex flex-wrap gap-6">
         <div>
           <h3 className="text-sm font-semibold">בהיר / כהה</h3>
-          <div className="seg mt-2">
-            {(
+          <ChoiceChips
+            aria-label="בהיר / כהה"
+            variant="seg"
+            className="mt-2"
+            value={p.theme ?? "system"}
+            onChange={(v) => update({ theme: v })}
+            options={(
               [
                 ["system", "אוטומטי", "auto"],
                 ["light", "בהיר", "sun"],
                 ["dark", "כהה", "moon"],
               ] as const
-            ).map(([v, l, icon]) => (
-              <button key={v} type="button" onClick={() => update({ theme: v })} aria-pressed={(p.theme ?? "system") === v} className="seg-item">
-                <Icon name={icon} className="size-4" />
-                {l}
-              </button>
-            ))}
-          </div>
+            ).map(([v, l, icon]) => ({
+              value: v,
+              label: (
+                <>
+                  <Icon name={icon} className="size-4" />
+                  {l}
+                </>
+              ),
+            }))}
+          />
         </div>
         <div>
           <h3 className="text-sm font-semibold">גודל טקסט</h3>
-          <div className="seg mt-2">
-            {(
+          <ChoiceChips
+            aria-label="גודל טקסט"
+            variant="seg"
+            className="mt-2"
+            value={p.size ?? "md"}
+            onChange={(v) => update({ size: v })}
+            options={(
               [
                 ["sm", "קטן"],
                 ["md", "רגיל"],
                 ["lg", "גדול"],
                 ["xl", "גדול מאוד"],
               ] as const
-            ).map(([v, l], i) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => update({ size: v })}
-                aria-pressed={(p.size ?? "md") === v}
-                aria-label={`טקסט ${l}`}
-                title={l}
-                className="seg-item min-w-10"
-                style={{ fontSize: 12 + i * 3 }}
-              >
-                א
-              </button>
-            ))}
-          </div>
+            ).map(([v, l], i) => ({ value: v, ariaLabel: `טקסט ${l}`, label: <span style={{ fontSize: 12 + i * 3 }}>א</span> }))}
+          />
         </div>
         <label className="flex min-h-10 items-center gap-2 self-end text-sm">
           <Switch checked={!!p.calm} onCheckedChange={(v) => update({ calm: v })} />
@@ -262,16 +264,15 @@ export function LookPicker({ initial, part = "look" }: { initial: LookPrefs; par
           {TODAY_SECTIONS.map(([k, label]) => {
             const shown = !p.hidden?.includes(k);
             return (
-              <button
+              <Toggle variant="chip"
                 key={k}
-                type="button"
-                aria-pressed={shown}
-                onClick={() => update({ hidden: shown ? [...(p.hidden ?? []), k] : (p.hidden ?? []).filter((x) => x !== k) })}
-                className="chip"
+                pressed={shown}
+                onPressedChange={() => update({ hidden: shown ? [...(p.hidden ?? []), k] : (p.hidden ?? []).filter((x) => x !== k) })}
+               
               >
                 {shown && <Icon name="check" className="size-4" />}
                 {label}
-              </button>
+              </Toggle>
             );
           })}
         </div>
@@ -286,17 +287,16 @@ export function LookPicker({ initial, part = "look" }: { initial: LookPrefs; par
             const i = tabs.indexOf(t.href);
             const on = i >= 0;
             return (
-              <button
+              <Toggle variant="chip"
                 key={t.href}
-                type="button"
-                aria-pressed={on}
+                pressed={on}
                 disabled={!on && tabs.length >= 4}
-                onClick={() => update({ tabs: on ? tabs.filter((h) => h !== t.href) : [...tabs, t.href] })}
-                className="chip disabled:opacity-40"
+                onPressedChange={() => update({ tabs: on ? tabs.filter((h) => h !== t.href) : [...tabs, t.href] })}
+                className="disabled:opacity-40"
               >
                 {on ? `${i + 1}. ` : ""}
                 {t.label}
-              </button>
+              </Toggle>
             );
           })}
         </div>
@@ -312,20 +312,19 @@ function MusicPicker({ p, update, custom, setCustom }: { p: LookPrefs; update: (
         <h3 className="text-sm font-semibold">מוזיקה לריכוז (Spotify)</h3>
         <p className="mt-0.5 text-xs text-ink-soft">מתנגנת בטיימר הריכוז. בטלפון היא נפתחת באפליקציה של Spotify.</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={() => update({ music: null })} aria-pressed={!p.music} className="chip">
+          <Toggle variant="chip" onPressedChange={() => update({ music: null })} pressed={!p.music}>
             בלי מוזיקה
-          </button>
+          </Toggle>
           {FOCUS_PLAYLISTS.map((pl) => (
-            <button
+            <Toggle variant="chip"
               key={pl.id}
-              type="button"
-              onClick={() => update({ music: pl.id })}
-              aria-pressed={p.music === pl.id}
-              className="chip"
+              onPressedChange={() => update({ music: pl.id })}
+              pressed={p.music === pl.id}
+             
             >
               <Icon name="music" className="size-4" />
               {pl.name}
-            </button>
+            </Toggle>
           ))}
         </div>
         <form

@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { saveDegreePlan, saveScenarios } from "@/app/act";
@@ -302,13 +303,13 @@ export function DegreePlanner({
     <div className="mt-6 space-y-6">
       {/* plan versions */}
       <nav aria-label="גרסאות התכנית" className="flex flex-wrap items-center gap-2">
-        <button type="button" className="chip" aria-pressed={isMain} onClick={() => setView("main")}>
+        <Toggle variant="chip" pressed={isMain} onPressedChange={() => setView("main")}>
           התכנית הראשית
-        </button>
+        </Toggle>
         {scenarios.map((s) => (
-          <button key={s.id} type="button" className="chip" aria-pressed={view === s.id} onClick={() => setView(s.id)}>
+          <Toggle variant="chip" key={s.id} pressed={view === s.id} onPressedChange={() => setView(s.id)}>
             {s.name}
-          </button>
+          </Toggle>
         ))}
         {editable && scenarios.length < MAX_SCENARIOS && (
           <button type="button" className="btn-ghost rounded-lg px-2 text-sm" onClick={newScenario} title="עותק של מה שמוצג עכשיו, לשחק בו בלי לשנות את התכנית">

@@ -5,6 +5,7 @@
  * as rows that open in place, then the submitted / waived / past ones folded away. Everything about
  * an assignment lives in its card: parts, pace, material, sheet, links, submitted file, grade.
  */
+import { Toggle } from "@/components/ui/toggle";
 import { Disclosure } from "@/components/Disclosure";
 import Link from "next/link";
 import { OPAL_STATUS_LABEL } from "@/lib/opal";
@@ -408,18 +409,17 @@ export function QuestionStatus({ q, points, status, editable, onChange }: { q: n
       {open && (
         <span className="absolute start-0 top-full z-20 mt-1 flex gap-1 rounded-xl border border-rule-strong bg-surface p-1 shadow-lg">
           {(["todo", "doing", "stuck"] as QStatus[]).map((s) => (
-            <button
+            <Toggle variant="chip"
               key={s}
-              type="button"
-              aria-pressed={status === s}
-              className="chip !min-h-8 whitespace-nowrap"
-              onClick={() => {
+              pressed={status === s}
+              className="!min-h-8 whitespace-nowrap"
+              onPressedChange={() => {
                 setOpen(false);
                 onChange(s);
               }}
             >
               {Q_LABEL[s]}
-            </button>
+            </Toggle>
           ))}
         </span>
       )}
@@ -485,19 +485,18 @@ export function Questions({
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <span className="text-ink-soft">שאלה {sel}:</span>
           {(["todo", "doing", "done", "stuck"] as QStatus[]).map((s) => (
-            <button
+            <Toggle variant="chip"
               key={s}
-              type="button"
-              aria-pressed={qs.find((x) => x.q === sel)?.status === s}
-              className="chip"
-              onClick={() => {
+              pressed={qs.find((x) => x.q === sel)?.status === s}
+             
+              onPressedChange={() => {
                 const q = sel;
                 setSel(null);
                 onChange(q, s);
               }}
             >
               {Q_LABEL[s]}
-            </button>
+            </Toggle>
           ))}
         </div>
       )}
