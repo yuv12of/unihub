@@ -40,6 +40,8 @@ export interface Store {
   get(id: string): Promise<AiRequest | null>;
   claim(id: string, worker: string, route: "instant"): Promise<boolean>;
   finish(id: string, worker: string, status: "done" | "failed" | "waiting", error?: string): Promise<boolean>;
+  /** the only account that may use the key */
+  isOwner(userId: string): Promise<boolean>;
   state(userId: string): Promise<AiState>;
   spent(userId: string): Promise<Spent>;
   pause(userId: string, reason: "credits" | "key", retryAt: string): Promise<void>;
@@ -61,17 +63,25 @@ export interface Deps {
   ask: Claude | null;
   handlers: Record<AiKind, Handler>;
   now: { date: string; iso: string };
+  /** when the server stops this run (Date.now() milliseconds): a call that outlives it is money lost */
+  deadline: number;
 }
 
+/** The run stopped itself: a limit was reached between two calls, or there is no time for another. */
+class Enough extends Error {}
+
 const HOUR = 3600_000;
+/** Don't start a call with less than this left. */
+const MIN_CALL = 60_000;
 /** Past this I've probably left the screen, so the phone says it's ready. */
 const STILL_THERE = 2 * 60_000;
 
-export async function runRequest(id: string, { store, ask, handlers, now }: Deps): Promise<"done" | "waiting" | "failed" | "skipped"> {
+export async function runRequest(id: string, { store, ask, handlers, now, deadline }: Deps): Promise<"done" | "waiting" | "failed" | "skipped"> {
   const row = await store.get(id);
   if (!row || row.status === "done" || row.status === "failed" || row.attempts >= MAX_TRIES) return "skipped";
   const { userId, kind } = row;
   const started = Date.now();
+  if (deadline - started < MIN_CALL || !(await store.isOwner(userId))) return "skipped";
   const state = await store.state(userId);
   if (!gate(state, await store.spent(userId), now).instant) return "skipped";
 
@@ -95,10 +105,16 @@ export async function runRequest(id: string, { store, ask, handlers, now }: Deps
   if (!(await store.claim(id, worker, "instant"))) return "skipped";
 
   /** Every call is written down, also the ones whose answer was useless: they cost the same. */
+  let calls = 0;
   const metered: Claude = async (a) => {
-    const log = (usage: Usage, ok: boolean) => store.logCall({ userId, requestId: id, kind, model: a.model, usage, costUsd: costUsd(a.model, usage), ok });
+    // an answer that was paid for is kept even if its cost can't be written down
+    const log = (usage: Usage, ok: boolean) =>
+      store.logCall({ userId, requestId: id, kind, model: a.model, usage, costUsd: costUsd(a.model, usage), ok }).catch((e) => console.error("[ai cost]", e));
+    if (calls++ > 0 && !gate(state, await store.spent(userId), now).instant) throw new Enough("limit reached");
+    const waitMs = deadline - Date.now();
+    if (waitMs < MIN_CALL) throw new Enough("no time left");
     try {
-      const r = await ask(a);
+      const r = await ask({ ...a, waitMs });
       await log(r.usage, true);
       return r;
     } catch (e) {
@@ -107,12 +123,8 @@ export async function runRequest(id: string, { store, ask, handlers, now }: Deps
     }
   };
 
-  const work = () => handlers[kind]({ userId, subject: row.subject, ask: metered });
   try {
-    const ready = await work().catch((e) => {
-      if (e instanceof BadAnswer) return work();
-      throw e;
-    });
+    const ready = await handlers[kind]({ userId, subject: row.subject, ask: metered });
     if (!(await store.finish(id, worker, "done"))) return "skipped";
     if (state.pausedReason) await store.resume(userId);
     if (Date.parse(now.iso) + (Date.now() - started) - Date.parse(row.requestedAt) > STILL_THERE) await store.notify(userId, { kind: "ai_ready", ...ready });
@@ -164,6 +176,7 @@ export function adminStore(admin: SupabaseClient): Store {
     },
     claim: async (p_id, p_worker, p_route) => ok(await admin.rpc("ai_claim", { p_id, p_worker, p_route })).data === true,
     finish: async (p_id, p_worker, p_status, p_error) => ok(await admin.rpc("ai_finish", { p_id, p_worker, p_status, p_error: p_error ?? null })).data === true,
+    isOwner: async (id) => ok(await admin.from("profiles").select("is_admin").eq("id", id).maybeSingle()).data?.is_admin === true,
     state: async (userId) => readState(ok(await admin.from("ai_state").select(STATE_COLS).eq("user_id", userId).maybeSingle()).data),
     async spent(p_user) {
       const { data } = ok(await admin.rpc("ai_spent", { p_user }).single());
@@ -196,11 +209,14 @@ export function adminStore(admin: SupabaseClient): Store {
       ok(await admin.from("notifications").insert({ user_id, ...n }));
     },
     async oldestWaiting() {
+      const owners = (ok(await admin.from("profiles").select("id").eq("is_admin", true)).data ?? []).map((p) => p.id as string);
+      if (!owners.length) return null;
       const stale = new Date(Date.now() - 10 * 60_000).toISOString();
       const { data } = ok(
         await admin
           .from("ai_requests")
           .select("id")
+          .in("user_id", owners)
           .or(`status.eq.waiting,and(status.eq.running,claimed_at.lt.${stale})`)
           .lt("attempts", MAX_TRIES)
           .order("requested_at")

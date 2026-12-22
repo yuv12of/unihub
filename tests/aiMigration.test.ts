@@ -50,6 +50,12 @@ describe("0051_ai_requests.sql", () => {
   });
 });
 
+describe("moving old hint requests onto the list", () => {
+  it("takes only the owner's: anyone signed in can write hint_requests", () => {
+    expect(sql.slice(sql.indexOf("insert into public.ai_requests"))).toMatch(/join public\.profiles p on p\.id = r\.user_id and p\.is_admin/);
+  });
+});
+
 describe("the scheduled fallback matches the request list", () => {
   const doc = readFileSync(new URL("../docs/scheduled-tasks.md", import.meta.url), "utf8");
   const section = doc.slice(doc.indexOf("## AI request list"));

@@ -27,6 +27,8 @@ describe("troubleOf", () => {
     expect(troubleOf(null)).toBe("busy");
     expect(troubleOf({ status: 400, message: "Could not process PDF" })).toBe("input");
     expect(troubleOf({ status: 413 })).toBe("input");
+    // a wrong model name, not a wrong file
+    expect(troubleOf({ status: 404 })).toBe("busy");
   });
 });
 

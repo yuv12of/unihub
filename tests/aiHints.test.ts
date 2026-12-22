@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cleanHints, makeHintsHandler, type HintStore } from "@/lib/ai/hints";
+import { BadAnswer } from "@/lib/ai/client";
 import { Unreadable } from "@/lib/ai/run";
 
 const L = ["מה ידוע על המכנה?", "נסו אינדוקציה.", "כמה גדול הביטוי יכול להיות?"];
@@ -44,7 +45,11 @@ describe("the hints handler", () => {
       request: async () => ({ parts: ["1", "2א"], sheetUrl: "https://x.test/s.pdf", ...over }),
       save: async (_u, _s, rows) => void saved.push(...rows.map((r) => r.part)),
     };
-    const ask = vi.fn(async (_a: { text: string; pdfUrl?: string }) => ({ data: answers.shift(), usage }));
+    const ask = vi.fn(async (_a: { text: string; pdfUrl?: string }) => {
+      const data = answers.shift();
+      if (data instanceof Error) throw data;
+      return { data, usage };
+    });
     return { saved, ask, run: () => makeHintsHandler(store)({ userId: "u", subject, ask }) };
   };
   const P = (part: string) => ({ part, topic: null, levels: L });
@@ -68,6 +73,23 @@ describe("the hints handler", () => {
     await s.run();
     expect(s.saved).toEqual(["1"]);
     expect(s.ask).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the first round when the second one breaks: it is already paid for", async () => {
+    for (const e of [new BadAnswer("cut", usage), Object.assign(new Error("x"), { status: 402 })]) {
+      const s = setup([{ parts: [P("1")] }, e]);
+      await s.run();
+      expect(s.saved).toEqual(["1"]);
+      expect(s.ask).toHaveBeenCalledTimes(2);
+    }
+  });
+  it("tries once more after a cut-off answer, and never makes more than 2 calls", async () => {
+    const s = setup([new BadAnswer("cut", usage), { parts: [P("1")] }]);
+    await s.run();
+    expect(s.saved).toEqual(["1"]);
+    expect(s.ask).toHaveBeenCalledTimes(2);
+    const bad = setup([new BadAnswer("cut", usage), new BadAnswer("cut", usage), { parts: [P("1")] }]);
+    await expect(bad.run()).rejects.toBeInstanceOf(BadAnswer);
+    expect(bad.ask).toHaveBeenCalledTimes(2);
   });
   it("nothing usable, or no sheet, is Unreadable", async () => {
     await expect(setup([{}, {}]).run()).rejects.toThrow("לא הצלחתי לקרוא את הסעיפים בדף המטלה");

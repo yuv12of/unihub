@@ -11,6 +11,8 @@ export interface Ask {
   text: string;
   schema: Record<string, unknown>;
   maxTokens: number;
+  /** how long the caller can wait, retries included */
+  waitMs?: number;
 }
 export type Claude = (a: Ask) => Promise<{ data: unknown; usage: Usage }>;
 
@@ -29,9 +31,8 @@ interface Reply {
   content: { type: string; text?: string }[];
   usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null };
 }
-type Sdk = { messages: { create: (body: Anthropic.MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal }) => PromiseLike<unknown> } };
-/** Retries included: the route may run for 5 minutes, and a call it can't wait for is money lost. */
-const PATIENCE = 270_000;
+type Sdk = { messages: { create: (body: Anthropic.MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal; timeout?: number }) => PromiseLike<unknown> } };
+const WAIT = 270_000;
 
 export function makeClaude(sdk: Sdk): Claude {
   return async (a) => {
@@ -46,7 +47,7 @@ export function makeClaude(sdk: Sdk): Claude {
         },
       ],
       output_config: { format: { type: "json_schema", schema: a.schema } },
-    }, { signal: AbortSignal.timeout(PATIENCE) })) as Reply;
+    }, { signal: AbortSignal.timeout(a.waitMs ?? WAIT), timeout: (a.waitMs ?? WAIT) + 60_000 })) as Reply;
     const usage: Usage = {
       input: r.usage.input_tokens,
       output: r.usage.output_tokens,
@@ -66,6 +67,7 @@ export function makeClaude(sdk: Sdk): Claude {
 /** Null when the key isn't set: requests then simply wait for the scheduled task. */
 export function claude(): Claude | null {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  // the SDK retries busy errors twice by itself
-  return apiKey ? makeClaude(new Anthropic({ apiKey, maxRetries: 2, timeout: 240_000 })) : null;
+  // The SDK retries busy errors twice by itself. It would also re-send after its own timeout, and pay
+  // again, so our signal always gives up first.
+  return apiKey ? makeClaude(new Anthropic({ apiKey, maxRetries: 2 })) : null;
 }

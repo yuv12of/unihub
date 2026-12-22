@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { BadAnswer } from "@/lib/ai/client";
 import { MODELS } from "@/lib/ai/models";
 import { Unreadable, type Handler } from "@/lib/ai/run";
 import { PART, readLevels } from "@/lib/studyTools";
@@ -84,12 +85,20 @@ export function makeHintsHandler(store: HintStore): Handler {
 
     const got: HintDraft[] = [];
     let want = parts;
-    // a second round only for parts that came back missing or unusable
-    for (let round = 0; round < 2 && (round === 0 || (want.length > 0 && parts.length > 0)); round++) {
+    // At most two calls: the second is for parts that came back missing or unusable, or for an answer
+    // that was cut off. What the first one gave is already paid for, so nothing after it can lose it.
+    for (let call = 0; call < 2; call++) {
       const text = want.length ? `Write hints for exactly these parts: ${JSON.stringify(want)}. Use these keys as they are.` : "Write hints for every part of the sheet.";
-      const { data } = await ask({ model: MODELS.hints, system: RULES, pdfUrl: sheetUrl, text, schema: SCHEMA, maxTokens: 16_000 });
-      got.push(...cleanHints(data, want));
+      try {
+        const { data } = await ask({ model: MODELS.hints, system: RULES, pdfUrl: sheetUrl, text, schema: SCHEMA, maxTokens: 16_000 });
+        got.push(...cleanHints(data, want));
+      } catch (e) {
+        if (got.length) break;
+        if (e instanceof BadAnswer && call === 0) continue;
+        throw e;
+      }
       want = parts.filter((p) => !got.some((g) => g.part === p));
+      if (!want.length && got.length) break;
     }
     if (!got.length) throw new Unreadable("לא הצלחתי לקרוא את הסעיפים בדף המטלה");
     await store.save(userId, subject, got);

@@ -1,6 +1,6 @@
 import { after, connection } from "next/server";
 import { action } from "@/app/guard";
-import { liveDeps } from "@/lib/ai/deps";
+import { RUN_MS, liveDeps } from "@/lib/ai/deps";
 import { runRequest } from "@/lib/ai/run";
 import { adminClient } from "@/lib/supabase/admin";
 import { deliverNotifications } from "@/lib/push";
@@ -11,6 +11,7 @@ export const maxDuration = 300;
 /** Starts one of my own saved AI requests. Replies at once; the screen looks for the result itself. */
 export async function POST(req: Request) {
   await connection();
+  const deadline = Date.now() + RUN_MS;
   const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
   const id = typeof body?.id === "string" && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null;
   const mine = await action("aiRun", async ({ supabase, isAdmin }) => {
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
   if (!mine || !id || !admin) return Response.json({ error: "not found" }, { status: 404 });
   after(async () => {
     try {
-      await runRequest(id, liveDeps(admin));
+      await runRequest(id, liveDeps(admin, deadline));
       await deliverNotifications();
     } catch (e) {
       console.error("[ai run]", e);

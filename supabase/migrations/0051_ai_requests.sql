@@ -159,11 +159,13 @@ grant execute on function public.ai_spent(uuid) to service_role;
 revoke all on function public.ai_usage(date, date) from public, anon;
 grant execute on function public.ai_usage(date, date) to authenticated, service_role;
 
--- Hint requests that are still waiting move onto the list.
+-- The owner's hint requests that are still waiting move onto the list. Only the owner's: any signed-in
+-- user can write their own hint_requests rows, and a row here is a call on the owner's key.
 insert into public.ai_requests (user_id, kind, dedupe, subject, requested_at)
 select r.user_id, 'hints', r.course_code || '|' || r.semester || '|' || r.n,
        jsonb_build_object('course', r.course_code, 'semester', r.semester, 'n', r.n), r.requested_at
   from public.hint_requests r
+  join public.profiles p on p.id = r.user_id and p.is_admin
  where r.error is null
    and not exists (select 1 from public.assignment_hints h
                     where h.user_id = r.user_id and h.course_code = r.course_code and h.semester = r.semester and h.n = r.n)

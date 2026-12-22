@@ -16,7 +16,7 @@ import { CURRENT_SEMESTER, semester, typeLabel } from "@/lib/semester";
 import { isStudyPush, modulesOf } from "@/lib/modules";
 import { goalPushes } from "@/lib/goalMeta";
 import { loadGoals } from "@/lib/goals";
-import { liveDeps } from "@/lib/ai/deps";
+import { RUN_MS, liveDeps } from "@/lib/ai/deps";
 import { resumeWaiting } from "@/lib/ai/run";
 
 /** An AI request that nobody ran is answered after the reply. */
@@ -32,6 +32,7 @@ export const maxDuration = 300;
  */
 export async function POST(req: Request) {
   await connection();
+  const deadline = Date.now() + RUN_MS;
   const token = bearer(req);
   if (!token) return Response.json({ error: "unauthorized" }, { status: 401 });
   const data = await loadPrivate(token);
@@ -91,7 +92,14 @@ export async function POST(req: Request) {
     exams = await scanExamMails(admin, weekly ? 120 : 3).catch(() => 0);
     sent += others + (await deliverNotifications());
     google = await syncDueGoogle(admin);
-    after(() => resumeWaiting(liveDeps(admin)).catch((e) => console.error("[ai resume]", e)));
+    after(async () => {
+      try {
+        // its "ready" notification goes out now, not on the next tick
+        if (await resumeWaiting(liveDeps(admin, deadline))) await deliverNotifications();
+      } catch (e) {
+        console.error("[ai resume]", e);
+      }
+    });
   }
   return Response.json({ sent, others, google, pdfs, exams });
 }

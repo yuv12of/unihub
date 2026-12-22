@@ -21,6 +21,13 @@ describe("makeClaude", () => {
       output_config: { format: { type: "json_schema", schema: { type: "object" } } },
     });
   });
+  it("gives up at the caller's limit, which comes before the SDK's own timeout (that one would send it again)", async () => {
+    const { create, claude } = sdk({});
+    await claude({ ...ask, waitMs: 5000 });
+    const o = (create.mock.calls[0] as unknown[])[1] as { signal: AbortSignal; timeout: number };
+    expect(o.signal).toBeInstanceOf(AbortSignal);
+    expect(o.timeout).toBeGreaterThan(5000);
+  });
   it("skips thinking blocks", async () => {
     const { claude } = sdk({ content: [{ type: "thinking", thinking: "…" }, { type: "text", text: '{"a":2}' }] });
     expect((await claude(ask)).data).toEqual({ a: 2 });

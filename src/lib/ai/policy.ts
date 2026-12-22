@@ -10,7 +10,7 @@ export function troubleOf(e: unknown): Trouble {
   if (x.status === 429 && /spend_limit/.test(x.error?.error?.details?.error_code ?? "")) return "credits";
   // These two arrive as a plain 400 with no code of their own, so the text is all there is to go by.
   if (x.status === 400 && /credit balance|usage limits?|spend limit/i.test(x.message ?? "")) return "credits";
-  if (x.status === 400 || x.status === 404 || x.status === 413 || x.status === 422) return "input";
+  if (x.status === 400 || x.status === 413 || x.status === 422) return "input";
   return "busy";
 }
 

@@ -22,7 +22,7 @@ import { getChecks, getPaceLog, getQuestions, getSubmitStates } from "@/lib/trac
 import type { QStatus } from "@/lib/tracker";
 import { getCourses } from "@/lib/userdata";
 import { CURRENT_SEMESTER, addDays, daysBetween, formatHebrewDate, semester, todayInIsrael, typeLabel } from "@/lib/semester";
-import { gate, whenFor, type When } from "@/lib/ai/policy";
+import { gate, nextRun, whenFor, type When } from "@/lib/ai/policy";
 import { adminStore } from "@/lib/ai/run";
 import { israelNow } from "@/lib/privateFeed";
 import type { ActionCtx, Failed } from "@/app/guard";
@@ -247,9 +247,9 @@ const NOT_ASKED = { requested: false, noSheet: false, error: null, when: null, r
 /**
  * The hints of an assignment (only the opened ones travel). In the owner's account, opening this
  * on an assignment without hints records the request to write them, and renews its link to the
- * sheet when it gets old.
+ * sheet when it gets old. With `asked` (a request already started) it only looks: it never asks again.
  */
-export async function getHints(code: string, n: string): Promise<Hints | Failed> {
+export async function getHints(code: string, n: string, asked?: string): Promise<Hints | Failed> {
   return action("getHints", async ({ supabase, userId, isAdmin }) => {
     if (!CODE.test(code) || !N.test(n)) throw new Error("מטלה לא תקינה");
     const key = { user_id: userId, course_code: code, semester: semester.semester, n };
@@ -257,7 +257,17 @@ export async function getHints(code: string, n: string): Promise<Hints | Failed>
     if (error) throw new Error(missing(error.message) ? NOT_READY : error.message);
     if (data?.length || !isAdmin) return { ...NOT_ASKED, available: isAdmin, parts: (data ?? []).map(hintPart) };
 
-    const { data: asked } = await supabase.from("hint_requests").select("sheet_url_at, error").match(key).maybeSingle();
+    if (asked) {
+      if (!UUID.test(asked)) throw new Error("בקשה לא תקינה");
+      const { data: r } = must(await supabase.from("ai_requests").select("status, attempts, error").eq("id", asked).maybeSingle());
+      const got = { ...NOT_ASKED, available: true, requested: true, requestId: asked, parts: [] };
+      if (r?.status === "failed") return { ...got, error: (r.error as string | null) ?? "משהו השתבש" };
+      // tried and put back: it waits for the scheduled run (or the next tick, if that comes first)
+      const back = r?.status === "waiting" && (r.attempts as number) > 0;
+      return { ...got, when: back ? nextRun(israelNow().minutes) : "now" };
+    }
+
+    const { data: request } = await supabase.from("hint_requests").select("sheet_url_at, error").match(key).maybeSingle();
     // a failed request waits for "try again"; a waiting one is renewed when its link is 4 days old
     const { data: last } = await supabase
       .from("ai_requests")
@@ -266,9 +276,9 @@ export async function getHints(code: string, n: string): Promise<Hints | Failed>
       .order("requested_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const failed = (asked?.error as string | null) || (last?.status === "failed" ? ((last.error as string | null) ?? "משהו השתבש") : null);
+    const failed = (request?.error as string | null) || (last?.status === "failed" ? ((last.error as string | null) ?? "משהו השתבש") : null);
     if (failed) return { ...NOT_ASKED, available: true, requested: true, error: failed, parts: [] };
-    const fresh = !!asked?.sheet_url_at && Date.now() - new Date(asked.sheet_url_at as string).getTime() < 4 * 24 * 3600 * 1000;
+    const fresh = !!request?.sheet_url_at && Date.now() - new Date(request.sheet_url_at as string).getTime() < 4 * 24 * 3600 * 1000;
     const rec = fresh ? { requested: true, noSheet: false } : await recordHintRequest(supabase, key);
     return { ...NOT_ASKED, available: true, parts: [], ...rec, ...(rec.requested && (await queueHints(key))) };
   });

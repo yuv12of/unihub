@@ -26,6 +26,7 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
   const [log, setLog] = useState<MistakeLine[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -52,10 +53,11 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
     const until = Date.now() + 5 * 60_000;
     void fetch("/api/ai/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: runId }) }).catch(() => {});
     const look = async () => {
-      const d = await getHints(code, n).catch(() => null);
+      const d = await getHints(code, n, runId).catch(() => null);
       if (!live) return;
       if (d) setData(d);
       if (Date.now() < until) timer = setTimeout(() => void look(), 5000);
+      else setSlow(true);
     };
     timer = setTimeout(() => void look(), 5000);
     return () => {
@@ -106,6 +108,8 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
               disabled={busy != null}
               onClick={async () => {
                 setBusy("retry");
+                setErr(null);
+                setSlow(false);
                 try {
                   setData(await retryHints(code, n));
                 } catch (e) {
@@ -127,7 +131,9 @@ export function Hints({ code, n, label }: { code: string; n: string; label: stri
                 ? "למטלה הזו אין דף מטלה משלה ב־Unihub (רק חוברת של כל המטלות, או כלום), אז אין ממה לכתוב רמזים. מעלים את הדף בלשונית המטלות של הקורס."
                 : data.requested
                   ? data.when === "now"
-                    ? (
+                    ? slow
+                      ? "זה לוקח יותר מהרגיל. הבקשה שמורה, ותגיע התראה כשהרמזים יהיו מוכנים."
+                      : (
                         <span className="inline-flex items-center gap-2" role="status">
                           <Spinner />
                           כותב רמזים. זה לוקח דקה או שתיים, ואפשר לסגור את הלשונית.

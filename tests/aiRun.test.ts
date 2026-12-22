@@ -11,7 +11,7 @@ const fail = (e: unknown): Claude => async () => {
   throw e;
 };
 
-function world(over: { state?: Partial<AiState>; row?: Partial<AiRequest>; ask?: Claude | null; handler?: Handler; ageMs?: number } = {}) {
+function world(over: { owner?: boolean; spent?: number[]; logFails?: boolean; msLeft?: number; state?: Partial<AiState>; row?: Partial<AiRequest>; ask?: Claude | null; handler?: Handler; ageMs?: number } = {}) {
   const row: AiRequest = { id: "r1", userId: "u1", kind: "hints", status: "waiting", attempts: 0, subject: { n: "02" }, requestedAt: new Date(T0 - (over.ageMs ?? 1000)).toISOString(), ...over.row };
   let holder: string | null = null;
   const log = { calls: [] as CallRow[], notes: [] as string[], error: null as string | null };
@@ -34,10 +34,14 @@ function world(over: { state?: Partial<AiState>; row?: Partial<AiRequest>; ask?:
       return true;
     },
     state: async () => state,
-    spent: async () => ({ today: 0, month: 0 }),
+    isOwner: async () => over.owner ?? true,
+    spent: async () => ({ today: over.spent?.length ? over.spent.shift()! : 0, month: 0 }),
     pause: async (_u, pausedReason, retryAt) => void (state = { ...state, pausedReason, retryAt }),
     resume: async () => void (state = { ...state, pausedReason: null, retryAt: null }),
-    logCall: async (c) => void log.calls.push(c),
+    logCall: async (c) => {
+      if (over.logFails) throw new Error("db down");
+      log.calls.push(c);
+    },
     notify: async (_u, n) => void log.notes.push(n.kind),
     oldestWaiting: async () => (row.status === "waiting" && row.attempts < 3 ? row.id : null),
   };
@@ -48,7 +52,7 @@ function world(over: { state?: Partial<AiState>; row?: Partial<AiRequest>; ask?:
       await c.ask({ model: "claude-sonnet-5-6", system: "", text: "", schema: {}, maxTokens: 1 });
       return { title: "t", body: "b", url: "/x" };
     });
-  const deps = { store, ask: over.ask === null ? null : ask, handlers: { hints: handler }, now: { date: "2026-12-22", iso: new Date(T0).toISOString() } };
+  const deps = { store, ask: over.ask === null ? null : ask, handlers: { hints: handler }, now: { date: "2026-12-22", iso: new Date(T0).toISOString() }, deadline: Date.now() + (over.msLeft ?? 280_000) };
   return { row, log, deps, ask, state: () => state, steal: () => (holder = "someone else") };
 }
 
@@ -100,11 +104,43 @@ describe("runRequest", () => {
     expect(await runRequest("r1", b.deps)).toBe("failed");
     expect(b.log.error).toMatch(/[א-ת]/);
   });
-  it("an answer that can't be used is paid for, tried once more, then left waiting", async () => {
+  it("an answer that can't be used is paid for once and left waiting", async () => {
     const w = world({ ask: fail(new BadAnswer("not JSON", usage)) });
     expect(await runRequest("r1", w.deps)).toBe("waiting");
-    expect(w.ask).toHaveBeenCalledTimes(2);
-    expect(w.log.calls.map((c) => c.ok)).toEqual([false, false]);
+    expect(w.ask).toHaveBeenCalledTimes(1);
+    expect(w.log.calls.map((c) => c.ok)).toEqual([false]);
+  });
+  it("never runs for anyone but the owner, whatever their settings say", async () => {
+    const w = world({ owner: false });
+    expect(await runRequest("r1", w.deps)).toBe("skipped");
+    expect(w.row.attempts).toBe(0);
+    expect(w.ask).not.toHaveBeenCalled();
+  });
+  const twice: Handler = async (c) => {
+    const a = { model: "claude-sonnet-5-6" as const, system: "", text: "", schema: {}, maxTokens: 1 };
+    await c.ask(a);
+    await c.ask(a);
+    return { title: "t", body: "b", url: "/x" };
+  };
+  it("checks the limits again before a second call in the same run", async () => {
+    const w = world({ handler: twice, spent: [0, 2] });
+    expect(await runRequest("r1", w.deps)).toBe("waiting");
+    expect(w.ask).toHaveBeenCalledTimes(1);
+  });
+  it("doesn't start a call it has no time to wait for, and tells each call how long it has", async () => {
+    const late = world({ msLeft: 30_000 });
+    expect(await runRequest("r1", late.deps)).toBe("skipped");
+    expect(late.row.attempts).toBe(0);
+    const w = world({ msLeft: 200_000 });
+    await runRequest("r1", w.deps);
+    const ms = (w.ask.mock.calls[0][0] as { waitMs?: number }).waitMs!;
+    expect(ms).toBeGreaterThan(190_000);
+    expect(ms).toBeLessThanOrEqual(200_000);
+  });
+  it("keeps a paid answer even when writing down its cost fails", async () => {
+    const w = world({ logFails: true });
+    expect(await runRequest("r1", w.deps)).toBe("done");
+    expect(w.ask).toHaveBeenCalledTimes(1);
   });
   it("a success clears an old pause", async () => {
     const w = world({ state: { pausedReason: "credits", retryAt: new Date(T0 - 1).toISOString() } });
