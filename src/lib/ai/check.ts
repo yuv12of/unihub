@@ -73,11 +73,7 @@ You don't have the course's numbered list of theorems: never say that a theorem 
 A solution from a Word file was turned into text by a program: numbers in square brackets at the start of a line are paragraph numbers, equations are written as plain-text math, "|" separates table cells, and [תמונה 3] marks where a picture stands, with the picture right after it. Never report the way this text is laid out or written as a problem. When something the answer depends on is marked as a picture that can't be read, the part is "unclear".
 
 points: the points printed on the sheet for this very part. 0 when only the whole question has points, or none are printed.
-work: write this before you decide, and decide only from it. It is never shown to the student.
-(1) Your own solution of the part: the result, and the steps, conditions and cases a full-marks answer needs.
-(2) The student's answer, step by step as written: after each step, does it follow, is the computation right (redo it), is a claim justified, is a condition checked.
-(3) What from (1) has no counterpart in (2).
-Calling a part "right" because it looks reasonable is the most common way to miss a mistake. Say "right" only after every step in (2) held and (3) is empty. Keep it compact: formulas and short phrases.
+This task involves multistep reasoning. Think carefully before responding. A part that merely looks reasonable is the most common way to miss a mistake: call it "right" only when you have solved it yourself, redone its computations, and found every condition and case that a full-marks answer needs.
 
 Return every part you were asked about exactly once, with the key you were given. For "right", "missing" and "unclear", problems is empty.`;
 
@@ -94,12 +90,10 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        // the working comes first on purpose: the verdict is written after it
-        required: ["part", "points", "work", "verdict", "problems"],
+        required: ["part", "points", "verdict", "problems"],
         properties: {
           part: { type: "string" },
           points: { type: "number" },
-          work: { type: "string" },
           verdict: { type: "string", enum: ["right", "problem", "missing", "unclear"] },
           problems: {
             type: "array",
@@ -143,10 +137,10 @@ export const PLAIN: Record<ProblemKind, string> = {
   notation: "הכתיבה כאן לא מדויקת. מה בדיוק השורה טוענת?",
 };
 
-/** Up to 4 groups of parts: the first call pays for the PDFs, the others read them from the cache. */
+/** Up to 7 small groups of parts, so each gets real attention. The first call pays for the documents, the others read them from the cache. */
 export function batches(parts: string[]): string[][] {
   if (!parts.length) return [[]];
-  const size = Math.max(6, Math.ceil(parts.length / 4));
+  const size = Math.max(3, Math.ceil(parts.length / 7));
   return Array.from({ length: Math.ceil(parts.length / size) }, (_, i) => parts.slice(i * size, (i + 1) * size));
 }
 
@@ -195,38 +189,33 @@ export function makeCheckHandler(store: CheckStore): Handler {
     // the same system, schema and effort in every call, or the cached PDFs aren't found
     const call = async (parts: string[], strict: boolean): Promise<Look[]> => {
       const text = (strict ? STRICT : "") + (parts.length ? `Check exactly these parts: ${JSON.stringify(parts)}. Use these keys as they are.` : `Check every part of the sheet. Keys: the question number, then the part's Hebrew letter, then a sub-part number in parentheses: "1", "2א", "3ב(1)".`);
-      const q: Ask = { model: MODELS.check, system: RULES, ...("pdf" in solution ? { pdfUrls: [job.sheetUrl!, solution.pdf] } : { pdfUrls: [job.sheetUrl!], parts: solution.word.blocks }), text, schema: SCHEMA, maxTokens: 20_000, effort: "high" };
+      const q: Ask = { model: MODELS.check, system: RULES, ...("pdf" in solution ? { pdfUrls: [job.sheetUrl!, solution.pdf] } : { pdfUrls: [job.sheetUrl!], parts: solution.word.blocks }), text, schema: SCHEMA, maxTokens: 20_000, effort: "high", think: true };
       const looks = cleanLooks((await ask(q)).data, parts);
       // one group that came back empty is asked about again in the second look
       if (!looks.length && !draft.first.length) throw new Unreadable("לא הצלחתי לקרוא את הפתרון. כדאי לבדוק שהקובץ ברור ושהוא של המטלה הזו.");
       return looks;
     };
     const parts = job.sheet.map((s) => s.part);
-    /** Runs the groups (one, then the rest together) and keeps every answer that arrived, whatever happened to the others. */
-    const round = async (into: Look[], groups: string[][], together: boolean) => {
-      const [lead, ...rest] = together ? [null, ...groups] : groups;
-      if (lead) {
-        into.push(...(await call(lead, false)));
-        await store.saveDraft(job, draft);
-      }
-      const all = await Promise.allSettled(rest.map(async (g) => into.push(...(await call(g!, together)))));
-      const bad = all.find((r) => r.status === "rejected");
-      if (all.some((r) => r.status === "fulfilled")) await store.saveDraft(job, draft);
-      if (bad) throw (bad as PromiseRejectedResult).reason;
-    };
-
     const seen = (l: Look[]) => new Set(l.map((x) => x.part));
-    const left = parts.filter((p) => !seen(draft.first).has(p));
-    // no list of parts (a scanned sheet): one call lists and checks them all
-    if (parts.length ? !draft.first.length || (left.length > 0 && !draft.second.length) : !draft.first.length) await round(draft.first, batches(left), false);
-    const again = [...new Set([...parts, ...seen(draft.first)])].filter((p) => !seen(draft.second).has(p));
-    if (again.length)
-      try {
-        await round(draft.second, batches(again), true);
-      } catch (e) {
-        // a useless answer won't get better by paying for it again: what the first look found stays "worth a look"
-        if (!(e instanceof BadAnswer)) throw e;
-      }
+    const left = (l: Look[], all = parts) => all.filter((p) => !seen(l).has(p));
+    // The first call goes alone: it puts the documents in the cache (and, for a scanned sheet with no
+    // list of parts, says which parts there are).
+    if (!draft.first.length) {
+      draft.first.push(...(await call(batches(parts)[0], false)));
+      await store.saveDraft(job, draft);
+    }
+    // Then everything else at once, both looks. What arrived is kept, whatever happened to the others.
+    const all = parts.length ? parts : [...seen(draft.first)];
+    const jobs = [
+      ...(left(draft.first, all).length ? batches(left(draft.first, all)) : []).map((g) => ({ g, into: draft.first, strict: false })),
+      ...(left(draft.second, all).length ? batches(left(draft.second, all)) : []).map((g) => ({ g, into: draft.second, strict: true })),
+    ];
+    const done = await Promise.allSettled(jobs.map(async (x) => x.into.push(...(await call(x.g, x.strict)))));
+    if (done.some((r) => r.status === "fulfilled")) await store.saveDraft(job, draft);
+    // An answer that can't be used won't get better by paying for it again: one look at a part is
+    // enough to show something, and a part with none is "couldn't check". Anything else waits.
+    const bad = done.flatMap((r) => (r.status === "rejected" && !(r.reason instanceof BadAnswer) ? [r.reason as unknown] : []));
+    if (bad.length) throw bad[0];
 
     const { results, found } = joinLooks(parts, draft.first, draft.second, word ? 3 : 1);
     const clear = await guard(ask, found);

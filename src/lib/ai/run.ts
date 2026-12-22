@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BadAnswer, type Claude } from "@/lib/ai/client";
+import { BadAnswer, Refused, type Claude } from "@/lib/ai/client";
 import { costUsd, type AiKind, type ModelId, type Usage } from "@/lib/ai/models";
 import { AI_DEFAULTS, MAX_TRIES, gate, troubleOf, type AiState, type Spent } from "@/lib/ai/policy";
 
@@ -130,6 +130,11 @@ export async function runRequest(id: string, { store, ask, handlers, now, deadli
     if (Date.parse(now.iso) + (Date.now() - started) - Date.parse(row.requestedAt) > STILL_THERE) await store.notify(userId, { kind: "ai_ready", ...ready });
     return "done";
   } catch (e) {
+    if (e instanceof Refused) {
+      console.error(`[ai ${kind}]`, e.message);
+      await store.finish(id, worker, "failed", "Claude סירב לענות על הבקשה. הסיבה נרשמה ביומן השגיאות.");
+      return "failed";
+    }
     const trouble = e instanceof Unreadable || e instanceof BadAnswer ? null : troubleOf(e);
     if (e instanceof Unreadable || trouble === "input") {
       await store.finish(id, worker, "failed", e instanceof Unreadable ? e.message : "Claude לא הצליח לפתוח את הקובץ");

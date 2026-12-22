@@ -14,6 +14,8 @@ export interface Ask {
   parts?: DocxBlock[];
   /** how hard to think; the model's default when left out. Thinking counts toward maxTokens */
   effort?: "low" | "medium" | "high";
+  /** let Claude think first, as much as the question needs (adaptive thinking). The thinking isn't returned or kept */
+  think?: boolean;
   text: string;
   schema: Record<string, unknown>;
   maxTokens: number;
@@ -32,7 +34,14 @@ export class BadAnswer extends Error {
   }
 }
 
+/**
+ * Claude declined. Asking the same thing again gives the same answer, and may cost again. One known
+ * reason is ours to fix: a prompt that asks for its reasoning inside the answer ("reasoning_extraction").
+ */
+export class Refused extends BadAnswer {}
+
 interface Reply {
+  stop_details?: { category?: string | null; explanation?: string | null } | null;
   stop_reason: string | null;
   content: { type: string; text?: string }[];
   usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null };
@@ -47,6 +56,7 @@ export function makeClaude(sdk: Sdk): Claude {
     const r = (await sdk.messages.create({
       model: a.model,
       max_tokens: a.maxTokens,
+      ...(a.think && { thinking: { type: "adaptive" as const } }),
       system: [{ type: "text", text: a.system, cache_control: { type: "ephemeral" } }],
       messages: [
         {
@@ -69,6 +79,7 @@ export function makeClaude(sdk: Sdk): Claude {
       cacheWrite: r.usage.cache_creation_input_tokens ?? 0,
       cacheRead: r.usage.cache_read_input_tokens ?? 0,
     };
+    if (r.stop_reason === "refusal") throw new Refused(`refused: ${r.stop_details?.category ?? "no category"}: ${r.stop_details?.explanation ?? ""}`, usage);
     if (r.stop_reason !== "end_turn") throw new BadAnswer(`stopped: ${r.stop_reason}`, usage);
     const text = r.content.map((c) => (c.type === "text" ? (c.text ?? "") : "")).join("");
     try {
