@@ -571,7 +571,7 @@ function DoneRow({ code, color, editable, card }: { code: string; color: string;
     : [];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 basis-full flex-col sm:basis-0">
         <span className={status === "skipped" ? "text-ink-soft line-through" : "font-medium"}>
           {card.label} <span className="text-sm font-normal text-ink-soft tabular-nums">· {card.dueLabel}</span>
         </span>
@@ -582,6 +582,18 @@ function DoneRow({ code, color, editable, card }: { code: string; color: string;
             : ""}
         </span>
       </span>
+      {card.type === "file" && card.sheetHref && (
+        <Link href={card.sheetHref} className="btn-ghost text-sm" aria-label={`פתיחת דף המטלה: ${card.label}`}>
+          <Icon name="book" className="size-4" />
+          דף המטלה
+        </Link>
+      )}
+      {card.type === "online" && card.link && (
+        <a href={card.link} target="_blank" rel="noreferrer" className="btn-ghost text-sm" aria-label={`פתיחה באופל: ${card.label}`}>
+          באופל
+          <Icon name="chevronLeft" className="size-4" />
+        </a>
+      )}
       {card.answer && (
         <a href={card.answer.href ?? undefined} target="_blank" rel="noreferrer" className="btn-ghost text-sm" dir="auto">
           <Icon name="clip" className="size-4" />
