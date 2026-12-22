@@ -8,6 +8,8 @@ export interface Progress {
   grade: number | null;
   /** Deadline moved for this user (extension announced by mail). */
   due?: string | null;
+  /** when the row last changed (ISO time): lets past days be shown as they were */
+  updated?: string;
 }
 export type ProgressMap = Record<string, Progress>;
 
@@ -19,11 +21,11 @@ export async function getProgress(): Promise<ProgressMap> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("assignment_progress")
-    .select("course_code, n, status, grade, due_override")
+    .select("course_code, n, status, grade, due_override, updated_at")
     .eq("semester", semester.semester);
   if (error || !data) return {};
   return Object.fromEntries(
-    data.map((r) => [progressKey(r.course_code, r.n), { status: r.status as Status, grade: r.grade, due: r.due_override }]),
+    data.map((r) => [progressKey(r.course_code, r.n), { status: r.status as Status, grade: r.grade, due: r.due_override, updated: r.updated_at }]),
   );
 }
 

@@ -12,6 +12,7 @@ import {
   setRoutineOccurrence,
   setVacation,
   setRoutineTiming,
+  setSessionCut,
   setSessionMove,
   setSessionStatus,
   updateEvent,
@@ -22,6 +23,7 @@ import { MeetingEditor } from "@/components/MeetingEditor";
 import type { MeetingOriginal } from "@/lib/eventEdit";
 import { Icon } from "@/components/Icon";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import type { SessionCut } from "@/lib/planner";
 import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 import { describeRepeat, type Repeat } from "@/lib/repeat";
 import { hoursLabel, weekBalance, type WeekBalance } from "@/lib/weekBalance";
@@ -63,6 +65,8 @@ export interface CalItem {
   /** a planned study session I may move (key = sessionKey) */
   /** a future planned study session: moveKey = the key its changes are stored under, code = its course now */
   study?: { moved: boolean; moveKey: string; code: string };
+  /** a planned study session I may delete (past ones too) */
+  cut?: SessionCut;
   /** a meeting from the university's calendar: I may change this one meeting by hand (original = it already was) */
   meeting?: { original: MeetingOriginal | null; cancelled: boolean };
   /** an optional slot (phone tutoring hours): shown, but the time still counts as free */
@@ -249,6 +253,22 @@ export function SemesterCalendar({
     );
   };
 
+  const deleteSession = (item: CalItem) => {
+    const cut = item.cut!;
+    const fail = (e: Error) => setToast({ text: e.message || "השינוי לא נשמר" });
+    setSessionCut(cut, true)
+      .then(() =>
+        setToast({
+          text: item.date < today ? "המפגש נמחק מהלוח" : "המפגש נמחק. השעה נשארת פנויה",
+          undo: () => {
+            setToast(null);
+            setSessionCut(cut, false).catch(fail);
+          },
+        }),
+      )
+      .catch(fail);
+  };
+
   const byDate = useMemo(() => {
     const m = new Map<string, CalItem[]>();
     for (const raw of items) {
@@ -430,6 +450,7 @@ export function SemesterCalendar({
         allItems={items}
         today={today}
         onEdit={(item) => setEditor(editorFor(item))}
+        onDeleteSession={deleteSession}
         onNew={() =>
           setEditor({
             mode: "new",
@@ -454,6 +475,8 @@ export function SemesterCalendar({
           start={editor.item.start!}
           minutes={toMin(editor.item.end!) - toMin(editor.item.start!)}
           moved={editor.item.study!.moved}
+          cut={editor.item.cut}
+          onDelete={() => deleteSession(editor.item as CalItem)}
           today={today}
           onClose={() => setEditor(null)}
           onDone={(text) => setToast({ text })}
@@ -611,7 +634,7 @@ function MonthGrid({
           const list = byDate.get(d) ?? [];
           const marks = list.filter((x) => x.kind !== "study");
           const study = list.filter(
-            (x) => x.kind === "study" && x.status !== "skipped",
+            (x) => x.kind === "study" && (d < today ? x.status === "done" : x.status !== "skipped"),
           );
           const studyMin = study.reduce((s, x) => s + (x.minutes ?? 0), 0);
           const holiday = list.some((x) => x.holiday);
@@ -1246,6 +1269,7 @@ function DayPanel({
   allItems,
   today,
   onEdit,
+  onDeleteSession,
   onNew,
 }: {
   date: string;
@@ -1257,6 +1281,7 @@ function DayPanel({
   vacation: Vacation | null;
   today: string;
   onEdit: (item: CalItem) => void;
+  onDeleteSession: (item: CalItem) => void;
   onNew: () => void;
 }) {
   const [pending, start] = useTransition();
@@ -1278,6 +1303,9 @@ function DayPanel({
       }
     });
 
+  // A day that's over with several unmarked sessions: all of them in one tap.
+  const unmarked = date < today ? items.filter((i) => i.kind === "study" && i.sessionKey && !i.status) : [];
+
   return (
     <aside
       className={`panel p-5 ${pending ? "opacity-70" : ""}`}
@@ -1296,6 +1324,22 @@ function DayPanel({
         </p>
       ) : (
         isOff && <p className="mt-1 text-sm">יום מנוחה: בלי לימוד, והרצפים נשמרים.</p>
+      )}
+
+      {editable && unmarked.length > 1 && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            run(async () => {
+              for (const i of unmarked) await setSessionStatus(i.sessionKey!, "done", i.minutes);
+            })
+          }
+          className="btn mt-3"
+        >
+          <Icon name="check" className="size-4" />
+          למדתי הכול ביום הזה
+        </button>
       )}
 
       {items.length === 0 ? (
@@ -1326,7 +1370,7 @@ function DayPanel({
                   </div>
                 )}
                 {editable && it.kind === "study" && it.sessionKey && (
-                  <div className="mt-1.5 flex gap-2 text-xs">
+                  <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
                     {it.status ? (
                       <button
                         type="button"
@@ -1375,6 +1419,15 @@ function DayPanel({
                       >
                         <Icon name="pencil" className="size-3" />
                         {it.study.moved ? "הוזז · שינוי" : "שינוי זמן"}
+                      </button>
+                    )}
+                    {it.cut && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSession(it)}
+                        className="rounded-full border border-rule px-2.5 py-1 text-ink-soft hover:border-ink"
+                      >
+                        מחיקה
                       </button>
                     )}
                   </div>

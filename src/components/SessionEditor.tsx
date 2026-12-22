@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setSessionMove } from "@/app/act";
+import { setSessionCut, setSessionMove } from "@/app/act";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import type { SessionCut } from "@/lib/planner";
 import { duration } from "@/lib/time";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -30,6 +31,8 @@ export function SessionEditor({
   start: start0,
   minutes: minutes0,
   moved,
+  cut,
+  onDelete,
   today,
   courseCode,
   courses = [],
@@ -46,6 +49,10 @@ export function SessionEditor({
   start: string;
   minutes: number;
   moved: boolean;
+  /** what deleting this session removes from the plan (no delete button without it) */
+  cut?: SessionCut;
+  /** deletes it in the caller's way (with an undo); otherwise the editor does it */
+  onDelete?: () => void;
   today: string;
   onClose: () => void;
   onDone: (text: string) => void;
@@ -161,6 +168,21 @@ export function SessionEditor({
             ביטול
           </Button>
           <span className="flex-1" />
+          {cut && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-bad"
+              disabled={pending}
+              onClick={() => {
+                if (!onDelete) return go(() => setSessionCut(cut, true), "המפגש נמחק");
+                onDelete();
+                onClose();
+              }}
+            >
+              מחיקה
+            </Button>
+          )}
           {moved && (
             <Button type="button" variant="outline" disabled={pending} onClick={() => go(() => setSessionMove(sessionKey, null), "המפגש חזר למקומו בתוכנית")}>
               חזרה לתוכנית

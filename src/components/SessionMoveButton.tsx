@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import type { SessionCut } from "@/lib/planner";
 import { SessionEditor, type EditorCourse } from "@/components/SessionEditor";
 
 /** Today's session rows: a small "change time" button that opens the session editor. */
@@ -12,6 +13,7 @@ export function SessionMoveButton(props: {
   start: string;
   minutes: number;
   moved: boolean;
+  cut?: SessionCut;
   today: string;
   courseCode: string;
   courses: EditorCourse[];
