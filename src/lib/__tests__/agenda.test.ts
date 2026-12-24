@@ -20,7 +20,7 @@ test("routine session: continue reading, video, questions, cards (max 4)", () =>
   assert.match(s[0].text, /^להמשיך מעמ׳ 47 \(פרק 2\.3: מטריצות\)/);
   assert.equal(s[1].text, "סרטון: שיעור 3 (22 דק׳)");
   assert.equal(s[2].text, "לענות על 2 שאלות מהפרק");
-  assert.equal(s[3].text, "8 כרטיסיות שמחכות");
+  assert.equal(s[3].text, "חזרה: 8 כרטיסיות");
   assert.equal(s[0].id, "read:b1:3");
   // reading gets what the other steps leave: 90 - 22 - 20 - 6
   assert.equal(s[0].minutes, 42);
@@ -34,7 +34,7 @@ test("short session skips the video; no reading place falls back to this week's 
   });
   assert.deepEqual(s.map((x) => x.kind), ["read", "cards"]);
   assert.equal(s[0].text, "לקרוא: פרק 2, סעיפים 2.1–2.2");
-  assert.equal(s[1].text, "15 כרטיסיות שמחכות"); // capped
+  assert.equal(s[1].text, "חזרה: 15 כרטיסיות"); // capped
 });
 
 test("assignment session names the next open question", () => {
@@ -67,7 +67,14 @@ test("assignment session without a question tracker: unread material, then the a
 
 test("exam session: cards, questions, a past exam question", () => {
   const s = sessionAgenda({ minutes: 120, courseCode: "20109", kind: "exam", ref: "exam", title: "" }, { cardsDue: 1, chapterQuestions: { chapterId: "c", open: 1, href: "/b" } });
-  assert.deepEqual(s.map((x) => x.text), ["כרטיסייה אחת שמחכה", "לענות על שאלה מהפרק", "שאלה אחת מבחינה קודמת, בזמן"]);
+  assert.deepEqual(s.map((x) => x.text), ["חזרה: כרטיסייה אחת", "לענות על שאלה מהפרק", "שאלה אחת מבחינה קודמת, בזמן"]);
+});
+
+test("the review step opens this course's cards, and shows as done once today's dose is reviewed", () => {
+  const due = sessionAgenda({ minutes: 90, courseCode: "20407", kind: "assignment", ref: "a04", title: "" }, { cardsDue: 6, cardsDose: 6 });
+  assert.equal(due.find((x) => x.kind === "cards")?.href, "/study?course=20407");
+  const done = sessionAgenda({ minutes: 90, courseCode: "20407", kind: "assignment", ref: "a04", title: "" }, { cardsDue: 0, cardsDose: 6 });
+  assert.equal(done.find((x) => x.kind === "cards")?.text, "חזרה: 6 כרטיסיות (בוצע היום)");
 });
 
 test("nothing known → no steps", () => {

@@ -465,7 +465,7 @@ export async function reviewCard(id: string, grade: 0 | 1 | 2 | 3) {
     must(
       await supabase
         .from("cards")
-        .update({ interval_days: interval, ease, reps, lapses, due_at: due.toISOString() })
+        .update({ interval_days: interval, ease, reps, lapses, due_at: due.toISOString(), reviewed_at: new Date().toISOString() })
         .match({ id, user_id: userId }),
     );
   });

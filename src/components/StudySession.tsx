@@ -45,6 +45,7 @@ export function StudySession({
   const [course, setCourse] = useState<string>(courses.some((c) => c.code === initialCourse) ? initialCourse : "all");
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [counts, setCounts] = useState({ cards: 0, questions: 0 });
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [, start] = useTransition();
 
   const opened = useMemo(() => new Set(chapters.filter((c) => c.opened).map((c) => c.id)), [chapters]);
@@ -68,7 +69,8 @@ export function StudySession({
   const gradeCard = (card: Card, g: 0 | 1 | 2 | 3) => {
     done(card.id);
     setCounts((c) => ({ ...c, cards: c.cards + 1 }));
-    start(() => reviewCard(card.id, g).catch(() => {}));
+    // A failed save used to vanish silently, so the card looked reviewed but came back as due.
+    start(() => reviewCard(card.id, g).then(() => setSaveError(null)).catch((e: Error) => setSaveError(e.message || "החזרה לא נשמרה")));
   };
   const markQ = (q: PracticeQuestion, m: Mark) => {
     done(q.id);
@@ -145,6 +147,11 @@ export function StudySession({
           {item && (
             <p className="mb-3 text-sm text-ink-soft">
               להיום{course !== "all" ? ` ב${name(course)}` : ""}: {[nCards ? `${nCards} כרטיסיות` : "", nQs ? `${nQs} שאלות מהפרקים` : ""].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {saveError && (
+            <p role="alert" className="mb-3 text-sm text-bad">
+              החזרה האחרונה לא נשמרה: {saveError}
             </p>
           )}
           {!item ? (
