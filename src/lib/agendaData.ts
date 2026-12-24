@@ -3,7 +3,10 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { getBooks, readingByCourse } from "@/lib/books";
 import { getReadings, weekFor } from "@/lib/readings";
-import { getCourses } from "@/lib/userdata";
+import { getCourses, getExams } from "@/lib/userdata";
+import { nextExams } from "@/lib/planner";
+import { todayInIsrael } from "@/lib/semester";
+import { dailyDose } from "@/lib/cardDose";
 import { sessionKey, type Session } from "@/lib/planner";
 import { typeLabel } from "@/lib/semester";
 import { assignmentOf, sessionAgenda, type AgendaData, type AgendaStep, type AssignmentQuestion, type AgendaVideo } from "@/lib/agenda";
@@ -16,6 +19,10 @@ interface Loaded {
   videos: { course_code: string; m: string | null; video_id: string; title: string; minutes: number | null }[];
   watched: Set<string>;
   due: Record<string, number>;
+  /** today's review dose per course (lib/cardDose) */
+  dose: Record<string, number>;
+  /** cards reviewed today per course (cards.reviewed_at, 0053) */
+  reviewed: Record<string, number>;
   openQuestions: Record<string, number>;
   assignmentQuestions: (AssignmentQuestion & { course_code: string })[];
   ticks: Set<string>; // "<session key>|<step id>"
@@ -32,7 +39,7 @@ const load = cache(async (): Promise<Loaded | null> => {
     .filter((x): x is string => !!x);
   const now = new Date().toISOString();
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const [readings, courses, vids, seen, cards, qs, aq, steps] = await Promise.all([
+  const [readings, courses, vids, seen, cards, qs, aq, steps, reviewedRows, exams] = await Promise.all([
     getReadings(books),
     getCourses(),
     sb.from("course_videos").select("course_code, m, video_id, title, minutes").order("topic_sort").order("sort"),
@@ -43,9 +50,15 @@ const load = cache(async (): Promise<Loaded | null> => {
     sb.from("assignment_questions").select("*"),
     // Until 0022 is applied this read fails: no ticks.
     sb.from("session_steps").select("session_key, step_id").gte("done_at", since),
+    // Until 0053 is applied this read fails: nothing counts as reviewed today.
+    sb.from("cards").select("course_code").gte("reviewed_at", israelMidnight()),
+    getExams(),
   ]);
   const due: Record<string, number> = {};
   for (const c of cards.data ?? []) due[c.course_code] = (due[c.course_code] ?? 0) + 1;
+  const reviewed: Record<string, number> = {};
+  for (const c of reviewedRows.error ? [] : (reviewedRows.data ?? [])) reviewed[c.course_code] = (reviewed[c.course_code] ?? 0) + 1;
+  const dose = dailyDose(due, nextExams(exams, todayInIsrael()), reviewed);
   const openQuestions: Record<string, number> = {};
   for (const q of qs.data ?? []) openQuestions[q.chapter_id] = (openQuestions[q.chapter_id] ?? 0) + 1;
   return {
@@ -56,6 +69,8 @@ const load = cache(async (): Promise<Loaded | null> => {
     videos: vids.data ?? [],
     watched: new Set((seen.data ?? []).map((r) => r.video_id as string)),
     due,
+    dose,
+    reviewed,
     openQuestions,
     assignmentQuestions: aq.error ? [] : (aq.data ?? []).map(toQuestion).filter((x): x is AssignmentQuestion & { course_code: string } => !!x),
     ticks: new Set((steps.error ? [] : steps.data ?? []).map((r) => `${r.session_key}|${r.step_id}`)),
@@ -95,7 +110,8 @@ export async function agendaFor(session: Session): Promise<{ steps: AgendaStep[]
     week: weekFor(L.readings.weeks[code], session.date),
     assignmentReading: n ? (L.readings.assignments[code]?.[n] ?? null) : null,
     videos,
-    cardsDue: L.due[code] ?? 0,
+    cardsDue: Math.max(0, (L.dose[code] ?? 0) - (L.reviewed[code] ?? 0)),
+    cardsDose: L.dose[code] ?? 0,
     chapterQuestions: chapterId && L.openQuestions[chapterId] ? { chapterId, open: L.openQuestions[chapterId], href: r!.href } : null,
     assignmentQuestions: L.assignmentQuestions.filter((q) => q.course_code === code),
     assignmentLabel: type ? typeLabel[type] : "ממ״ן",
@@ -103,5 +119,18 @@ export async function agendaFor(session: Session): Promise<{ steps: AgendaStep[]
   };
   const steps = sessionAgenda(session, data);
   const key = sessionKey(session);
-  return { steps, done: steps.filter((s) => L.ticks.has(`${key}|${s.id}`)).map((s) => s.id) };
+  // The review step ticks itself once today's dose for this course is reviewed.
+  const dosed = (L.dose[code] ?? 0) > 0 && (L.reviewed[code] ?? 0) >= L.dose[code];
+  return { steps, done: steps.filter((s) => L.ticks.has(`${key}|${s.id}`) || (s.id === "cards" && dosed)).map((s) => s.id) };
+}
+
+/** Midnight today in Israel, as an ISO time (the day the dose counts from). */
+function israelMidnight(now = new Date()): string {
+  const day = todayInIsrael(now);
+  const noon = new Date(`${day}T12:00:00Z`);
+  const off = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", timeZoneName: "shortOffset" })
+    .formatToParts(noon)
+    .find((p) => p.type === "timeZoneName")?.value;
+  const hours = Number(off?.replace("GMT", "")) || 2;
+  return new Date(Date.parse(`${day}T00:00:00Z`) - hours * 3_600_000).toISOString();
 }

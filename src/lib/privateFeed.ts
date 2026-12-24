@@ -24,6 +24,10 @@ export interface PrivateFeed {
   updates_pending: number;
   mails: { subject: string | null; summary: string | null; category: string | null; received_at: string }[];
   cards_due: number;
+  /** due cards per course (0053); missing before the migration */
+  cards_due_by_course?: Record<string, number>;
+  /** cards reviewed today per course (0053) */
+  cards_reviewed_today?: Record<string, number>;
   subscriptions: { endpoint: string; p256dh: string; auth: string }[];
 }
 

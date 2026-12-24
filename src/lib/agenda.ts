@@ -44,8 +44,10 @@ export interface AgendaData {
   assignmentReading?: ReadingItem | null;
   /** videos for the chapter being read */
   videos?: AgendaVideo[];
-  /** practice cards due in this course */
+  /** practice cards still to review today in this course (the daily dose minus what's reviewed) */
   cardsDue?: number;
+  /** today's whole review dose for this course, so a finished dose still shows as a ticked step */
+  cardsDose?: number;
   /** open (unanswered) book questions of the chapter being read */
   chapterQuestions?: { chapterId: string; open: number; href: string } | null;
   /** question tracker rows of this course (table assignment_questions), when it exists */
@@ -74,8 +76,15 @@ export function sessionAgenda(session: SessionLike, d: AgendaData): AgendaStep[]
     if (steps.length < MAX_STEPS) steps.push(s);
   };
   const cards = Math.min(d.cardsDue ?? 0, MAX_CARDS);
+  const dose = Math.min(Math.max(d.cardsDose ?? 0, cards), MAX_CARDS);
+  // Opens the practice page on this session's course, so the dose isn't buried under other courses' cards.
+  const studyHref = session.courseCode ? `/study?course=${session.courseCode}` : "/study";
   const cardsStep = (): AgendaStep | null =>
-    cards > 0 ? { id: "cards", kind: "cards", text: cards === 1 ? "כרטיסייה אחת שמחכה" : `${cards} כרטיסיות שמחכות`, href: "/study", minutes: Math.max(3, Math.ceil(cards * 0.75)) } : null;
+    cards > 0
+      ? { id: "cards", kind: "cards", text: cards === 1 ? "חזרה: כרטיסייה אחת" : `חזרה: ${cards} כרטיסיות`, href: studyHref, minutes: Math.max(3, Math.ceil(cards * 0.75)) }
+      : dose > 0
+        ? { id: "cards", kind: "cards", text: `חזרה: ${dose} כרטיסיות (בוצע היום)`, href: studyHref, minutes: 0 }
+        : null;
 
   if (session.kind === "assignment") {
     const n = assignmentOf(session.ref);
@@ -100,7 +109,7 @@ export function sessionAgenda(session: SessionLike, d: AgendaData): AgendaStep[]
     if (unread && steps.length < 2) add({ id: `read:${unread.href}`, kind: "read", text: `לקרוא לפני: ${unread.title}${unread.note ? `, ${unread.note}` : ""}`, href: unread.href! });
     if (!steps.length && n) add({ id: `a:${n}`, kind: "assignment", text: `לעבוד על ${label} ${n}`, href: d.courseHref });
     const c = cardsStep();
-    if (c && steps.length < 3 && session.minutes >= 60) add(c);
+    if (c && session.minutes >= 45) add(c);
     return steps;
   }
 

@@ -12,6 +12,7 @@ import {
   typeLabel, themeOf } from "@/lib/semester";
 
 import { APP, COLORS, esc, row, section, table } from "@/lib/emailHtml";
+import { dailyDose, doseMinutes } from "@/lib/cardDose";
 
 /** Morning email for the Apps Script to send to the user's own inbox. */
 export async function POST(req: Request) {
@@ -30,7 +31,12 @@ export async function POST(req: Request) {
     const st = progress[progressKey(d.course.code, d.n)]?.status;
     return d.daysLeft >= 0 && d.daysLeft <= 7 && st !== "submitted" && st !== "skipped";
   });
-  const exam = nextExams(exams, today)[0];
+  const upcoming = nextExams(exams, today);
+  const exam = upcoming[0];
+  // Daily review dose (0053): a short fixed number of cards, nearest exam first.
+  const dose = feed.cards_due_by_course ? dailyDose(feed.cards_due_by_course, upcoming, feed.cards_reviewed_today ?? {}) : {};
+  const doseTotal = Object.values(dose).reduce((a, b) => a + b, 0);
+  const doseLeft = Object.entries(dose).reduce((a, [code, n]) => a + Math.max(0, n - (feed.cards_reviewed_today?.[code] ?? 0)), 0);
   const academic = academicOn(today);
   const nextAcademic = academicEvents.find((e) => e.date > today);
 
@@ -50,6 +56,19 @@ export async function POST(req: Request) {
       html: row(themeOf(courses, s.courseCode).hex, esc(s.title), `\u2066${s.start}–${s.end}\u2069 · ${minutesLabel(s.minutes)}`),
     })),
   ].sort((a, b) => a.t.localeCompare(b.t));
+  if (doseLeft > 0)
+    timeline.unshift({
+      t: "",
+      html: row(
+        "#2f5bd3",
+        `<a href="${APP}/study" style="color:#2f5bd3">חזרה יומית: ${doseLeft} כרטיסיות</a>`,
+        `כ־${minutesLabel(doseMinutes(doseLeft))} · ${Object.entries(dose)
+          .map(([code, n]) => [code, n - (feed.cards_reviewed_today?.[code] ?? 0)] as const)
+          .filter(([, n]) => n > 0)
+          .map(([code, n]) => `${n} ${esc(themeOf(courses, code).short)}`)
+          .join(" · ")}`,
+      ),
+    });
   parts.push(section("היום", timeline.length ? table(timeline.map((x) => x.html)) : `<p style="color:#5d6880">אין לימוד או מפגשים מתוכננים להיום.</p>`));
 
   if (deadlines.length)
@@ -97,7 +116,7 @@ export async function POST(req: Request) {
       `<p style="margin-top:20px"><a href="${APP}" style="color:#2f5bd3">${feed.updates_pending} עדכונים מהדואר מחכים לאישור</a></p>`,
     );
 
-  if (feed.cards_due > 0)
+  if (feed.cards_due > 0 && doseTotal === 0)
     parts.push(
       `<p style="margin-top:20px"><a href="${APP}/study" style="color:#2f5bd3">${feed.cards_due} כרטיסי תרגול מחכים לחזרה</a></p>`,
     );
